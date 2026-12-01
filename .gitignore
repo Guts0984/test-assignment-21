@@ -11,3 +11,4 @@ playwright-report/
 *.log
 .claude/settings.local.json
 **/src/generated/
+.claude/worktrees/

@@ -240,6 +240,29 @@ figures are somewhat pessimistic.
 | 6 | expected person missing | 0 | 0 |
 | 6 | search failed | 1500 | 0 |
 
+### O5 — Photo processing (process 7)
+
+- **Bottleneck:** 20 photos of 10 MB queue behind three processed at a time, and each was decoded
+  from the full-size original once per output size.
+- **How it was found:** timing one 12-megapixel JPEG through the worker's own code outside the
+  stack: 0.8–1.1 s each, decoding and the 1280-pixel WebP encode being the largest parts.
+- **Change:** the original is decoded once, shrunk to 1280 pixels on load, and all three sizes are
+  encoded from that buffer; WebP encoding effort lowered to 2. One photo takes 0.4–0.5 s.
+- **Cost:** on a smooth test image, files about 6.5 % larger and 0.4 dB lower PSNR than at the
+  default effort.
+- **Outcome: cut from 6.6 s to 4.6 s, still over the 3 s budget.** Going further is a lot of work
+  for little gain, so we decided to move on with 4.6 s. The figure is for one kind of file, a
+  12-megapixel JPEG; larger pictures and HEIC cost more time and memory.
+
+<!-- journal: before=baseline after=o5-photos processes=7 -->
+
+| # | Figure | Before | After |
+| --- | --- | --- | --- |
+| 7 | p50 / p95 ms, result | 5210.6 / 6581.6 / FAIL | 3475.7 / 4588.3 / FAIL |
+| 7 | slowest ready ms | 6651.4 | 4643.3 |
+| 7 | worker peak MB | 284.9 | 280.2 |
+| 7 | failed | 0 | 0 |
+
 ## Demo logins
 
 Password for every account: the `SEED_PASSWORD` value in `.env` (`demo-password-123` in `.env.example`).

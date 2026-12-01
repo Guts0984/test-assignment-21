@@ -1,0 +1,30 @@
+{
+  "label": "o5-photos",
+  "date": "2026-12-01T20:39:16.052Z",
+  "commit": "25c38fd",
+  "machine": {
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+    "logicalCpus": 8,
+    "memoryGb": 19,
+    "stackCpus": "0,1,2,3",
+    "loadCpus": "4,5,6,7",
+    "note": "load generator on separate logical CPUs that share physical cores with the stack"
+  },
+  "results": [
+    {
+      "id": "7",
+      "name": "20 simultaneous 10 MB uploads \u2192 ready",
+      "p50": 3475.7023359999985,
+      "p95": 4588.348844,
+      "budget": "ready < 3 s; worker peak < 300 MB",
+      "pass": false,
+      "details": {
+        "file bytes": 10485760,
+        "uploads": 20,
+        "failed": 0,
+        "slowest ready ms": 4643.3,
+        "worker peak MB": 280.2
+      }
+    }
+  ]
+}

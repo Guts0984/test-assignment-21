@@ -5,6 +5,7 @@ import globals from 'globals';
 export default tseslint.config(
   {
     ignores: [
+      '.claude/**',
       '**/dist/**',
       '**/src/generated/**',
       'apps/web/src/shared/api/schema.ts',
