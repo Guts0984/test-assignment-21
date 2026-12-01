@@ -36,6 +36,7 @@ export const envSchema = z.object({
   EDGE_SUBNET: z.union([z.cidrv4(), z.cidrv6()]).default('172.31.250.0/24'),
   DATABASE_URL: z.url(),
   DB_POOL_MAX: int(10),
+  DB_STATEMENT_TIMEOUT_MS: int(10_000),
   REDIS_URL: z.url().default('redis://redis:6379'),
   REDIS_COMMAND_TIMEOUT_MS: int(500),
   REDIS_KEY_PREFIX: z.string().min(1).default('feed'),

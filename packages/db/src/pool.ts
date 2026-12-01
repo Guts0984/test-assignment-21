@@ -5,6 +5,8 @@ import type { PrismaClient } from './generated/client';
 export type PoolOptions = {
   readonly connectionString: string;
   readonly max: number;
+  /** A statement running longer is cancelled, so that it cannot hold a connection for long. */
+  readonly statementTimeoutMs?: number;
   /** Called once per SQL statement sent, by Prisma and raw queries alike. */
   readonly onQuery?: (sql: string) => void;
 };
@@ -20,8 +22,18 @@ const observe = (client: PoolClient, onQuery: (sql: string) => void) => {
   Object.assign(client, { query: observed });
 };
 
-export const createDb = ({ connectionString, max, onQuery }: PoolOptions) => {
-  const pool = new Pool({ connectionString, max });
+const CONNECT_TIMEOUT_MS = 5_000;
+/** Ends a transaction whose process has stopped in the middle: it may hold locks. */
+const IDLE_IN_TRANSACTION_MS = 10_000;
+
+export const createDb = ({ connectionString, max, statementTimeoutMs, onQuery }: PoolOptions) => {
+  const pool = new Pool({
+    connectionString,
+    max,
+    connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
+    idle_in_transaction_session_timeout: IDLE_IN_TRANSACTION_MS,
+    ...(statementTimeoutMs === undefined ? {} : { statement_timeout: statementTimeoutMs }),
+  });
   // An idle connection dropped by the server must not crash the process; the pool replaces it.
   pool.on('error', () => {
     // Nothing to do: the next query gets a fresh connection or a real error.

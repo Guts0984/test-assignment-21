@@ -1,7 +1,7 @@
 import { DATA } from '../config';
 import type { Context } from '../context';
 import { openLoop } from '../load/drivers';
-import { send } from '../load/http';
+import { parse, send } from '../load/http';
 
 /** 10,000 people, half liking and half unliking at any moment, each alternating. */
 export const LIKERS = 10_000;
@@ -20,7 +20,10 @@ export const likeRequest =
       path: `/api/posts/${postId}/like`,
       token: tokens[person] ?? '',
     });
-    return reply.status === 200;
+    if (reply.status !== 200) return false;
+    // A right answer, not only a fast one.
+    const { liked, likeCount } = parse<{ liked: boolean; likeCount: number }>(reply);
+    return liked === like && likeCount >= 0 && likeCount <= LIKERS;
   };
 
 /**

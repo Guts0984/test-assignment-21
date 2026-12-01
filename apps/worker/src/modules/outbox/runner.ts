@@ -22,7 +22,7 @@ class LeaseLost extends Error {}
  */
 export const createRunner = ({ db, handlers, leaseSec, maxAttempts, onError }: RunnerOptions) => {
   return async (id: string): Promise<void> => {
-    const job = await claim(db.pool, id, leaseSec);
+    const job = await claim(db.pool, id, leaseSec, maxAttempts);
     if (!job) return;
     const progress: Progress = async (saved) => {
       if (!(await heartbeat(db.pool, job, leaseSec, saved))) throw new LeaseLost();

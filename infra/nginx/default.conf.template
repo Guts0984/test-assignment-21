@@ -9,7 +9,10 @@ upstream api {
   # Docker's DNS lists every copy; re-resolved so a replaced container is picked up.
   resolver 127.0.0.11 valid=2s ipv6=off;
   least_conn;
-  server api:${API_PORT} resolve max_fails=1 fail_timeout=2s;
+  # Copies are never taken out of rotation for failing: nginx counts a slow answer as a failure,
+  # so a burst of slow requests would remove every copy at once. A dead copy costs a short
+  # connect attempt until DNS stops listing it.
+  server api:${API_PORT} resolve max_fails=0;
   keepalive 64;
 }
 
@@ -38,23 +41,30 @@ server {
   proxy_set_header X-Forwarded-For $remote_addr;
   proxy_set_header X-Forwarded-Proto $scheme;
   proxy_set_header Connection "";
-  # A dead copy is skipped at once; POST and PATCH are never sent twice.
-  proxy_connect_timeout 1s;
+  # A dead copy is left quickly for another; POST and PATCH are never sent twice, and a request
+  # that has already been slow is not repeated.
+  proxy_connect_timeout 500ms;
+  proxy_read_timeout 30s;
   proxy_next_upstream error timeout;
   proxy_next_upstream_tries 3;
+  proxy_next_upstream_timeout 5s;
+
+  # Errors keep the API's format, also the ones nginx answers itself.
+  recursive_error_pages on;
+  error_page 400 414 494 = @malformed;
 
   location /api/ {
     proxy_pass http://api;
     error_page 413 = @too_large;
-    error_page 502 504 = @retry;
-    error_page 503 = @unavailable;
+    error_page 502 = @retry;
+    error_page 503 504 = @unavailable;
   }
 
   # When the list of copies changes while a request is waiting on a dead one, nginx finds no
   # copy to retry it on. A request that is safe to repeat gets one fresh attempt.
   location @retry {
-    recursive_error_pages on;
     if ($request_method ~ ^(POST|PATCH)$) {
+      # No error_page here: the JSON below is the answer.
       return 503 '{"error":{"code":"SERVICE_UNAVAILABLE","message":"The service cannot handle the request right now"}}';
     }
     default_type application/json;
@@ -106,6 +116,8 @@ server {
     proxy_hide_header X-Xss-Protection;
     proxy_hide_header Strict-Transport-Security;
     proxy_hide_header Content-Security-Policy;
+    proxy_hide_header X-Ratelimit-Limit;
+    proxy_hide_header X-Ratelimit-Remaining;
     add_header ETag $api_etag always;
     add_header Vary $api_vary always;
     add_header X-Content-Type-Options nosniff always;
@@ -114,6 +126,11 @@ server {
 
   location / {
     proxy_pass http://web;
+  }
+
+  location @malformed {
+    default_type application/json;
+    return 400 '{"error":{"code":"MALFORMED_REQUEST","message":"Malformed request"}}';
   }
 
   location @too_large {

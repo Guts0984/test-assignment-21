@@ -33,6 +33,8 @@ const Comments = ({ postId, total }: { readonly postId: string; readonly total: 
     initialPageParam: '',
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     placeholderData: (previous) => previous,
+    // Comments of somebody blocked meanwhile leave the open post too.
+    refetchInterval: STATE_POLL_MS,
   });
   return (
     <section aria-label="Comments" className="flex flex-col gap-3">

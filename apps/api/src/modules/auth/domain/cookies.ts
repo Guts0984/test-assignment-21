@@ -1,10 +1,16 @@
-import type { CookieOptions, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../../../config/env.schema';
 
 export const ACCESS_COOKIE = 'at';
 export const REFRESH_COOKIE = 'rt';
 /** The refresh token travels only to the auth endpoints. */
 const REFRESH_PATH = '/api/auth';
+
+/** The cookie parser turns values starting with `j:` into objects; ours are only ever text. */
+export const textCookie = (request: Request, name: string): string | undefined => {
+  const value = (request.cookies as Readonly<Record<string, unknown>>)[name];
+  return typeof value === 'string' ? value : undefined;
+};
 
 const base = (env: Env): CookieOptions => ({
   httpOnly: true,

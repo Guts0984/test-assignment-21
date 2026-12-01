@@ -8,11 +8,15 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.guard';
 import type { Env } from '../../config/env.schema';
 import { ENV } from '../../infra/tokens';
 import { AuthService } from './auth.service';
-import { clearSessionCookies, REFRESH_COOKIE, setSessionCookies } from './domain/cookies';
+import {
+  clearSessionCookies,
+  REFRESH_COOKIE,
+  setSessionCookies,
+  textCookie,
+} from './domain/cookies';
 import { LoginDto, MeDto, RegisterDto, RegisterResponseDto, StatusDto } from './dto/auth.dto';
 
-const refreshCookie = (request: Request): string =>
-  (request.cookies as Readonly<Record<string, string | undefined>>)[REFRESH_COOKIE] ?? '';
+const refreshCookie = (request: Request): string => textCookie(request, REFRESH_COOKIE) ?? '';
 
 @ApiTags('auth')
 @Controller('api/auth')

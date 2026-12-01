@@ -29,7 +29,13 @@ export class MediaService {
     const id = randomUUID();
     const { body, kind } = inspected.value;
     await this.storage.put(originalKey(id), body, length, CONTENT_TYPE[kind]);
-    await insertPhoto(this.jobs, owner, id, purpose);
+    try {
+      await insertPhoto(this.jobs, owner, id, purpose);
+    } catch (error) {
+      // No row points at the file, so nothing would ever remove it.
+      await this.storage.remove([originalKey(id)]).catch(() => undefined);
+      throw error;
+    }
     return ok({ id, status: 'processing' as const, errorCode: null });
   }
 

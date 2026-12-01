@@ -77,13 +77,13 @@ describe('photos', () => {
     expect((await reader!.get(path, { headers: { 'if-none-match': etag } })).status).toBe(404);
   });
 
-  it('shows an avatar on the profile and cards, long cached', async () => {
+  it('shows an avatar on the profile and cards, briefly cached', async () => {
     const [me, other] = await actors(app, 2);
     const photo = await processed(me!, await png(), 'avatar');
     expect((await me!.patch('/api/me/profile', { avatarPhotoId: photo.id })).status).toBe(200);
     expect((await other!.get(`/api/users/${me!.username}`)).body.avatarPhotoId).toBe(photo.id);
     const reply = await other!.get(`/api/media/photos/${photo.id}/360`);
-    expect(reply.headers['cache-control']).toContain('immutable');
+    expect(reply.headers['cache-control']).toContain('max-age=60');
     await me!.patch('/api/me/profile', { avatarPhotoId: null });
     expect((await other!.get(`/api/media/photos/${photo.id}/360`)).status).toBe(404);
   });

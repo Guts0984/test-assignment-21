@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import type { PostCard, PostPage } from '@/shared/api';
 import { Button } from '@/shared/ui';
 import { newPostsLabel } from '../model/pill';
@@ -21,6 +21,11 @@ export const Feed = ({
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   const posts = data?.pages.flatMap((page) => page.items) ?? [];
+  const emptied = data !== undefined && posts.length === 0;
+  // Everything loaded may disappear at once (a block, an unfollow) while older posts remain.
+  useEffect(() => {
+    if (emptied) loadMore();
+  }, [emptied, loadMore]);
 
   return (
     <section aria-label="Feed">
@@ -43,7 +48,9 @@ export const Feed = ({
           Nothing here yet. Find people and follow them.
         </p>
       )}
-      {!data && !isError && <p className="py-10 text-center text-neutral-600">Loading…</p>}
+      {(!data || (emptied && hasNextPage)) && !isError && (
+        <p className="py-10 text-center text-neutral-600">Loading…</p>
+      )}
       {isError && (
         <div className="py-6 text-center">
           <p className="mb-2 text-red-700">Could not load the feed</p>

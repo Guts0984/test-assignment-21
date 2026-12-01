@@ -17,7 +17,10 @@ import {
 } from '@nestjs/common';
 import type { Env } from '../config/env.schema';
 import { createJobs } from './jobs';
-import { DB, ENV, JOBS, QUERY_OBSERVER, QUEUES, REDIS, STORAGE } from './tokens';
+import { DB, ENV, JOBS, QUERY_OBSERVER, QUEUES, REDIS, SEARCH_DB, STORAGE } from './tokens';
+
+const SEARCH_POOL_MAX = 3;
+const SEARCH_TIMEOUT_MS = 2_000;
 
 export type InfraOptions = {
   readonly env: Env;
@@ -30,6 +33,7 @@ export type InfraOptions = {
 export class InfraModule implements OnApplicationShutdown {
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(SEARCH_DB) private readonly searchDb: Db,
     @Inject(REDIS) private readonly redis: RedisHandle,
     @Inject(QUEUES) private readonly queues: Queues,
   ) {}
@@ -47,6 +51,18 @@ export class InfraModule implements OnApplicationShutdown {
             createDb({
               connectionString: env.DATABASE_URL,
               max: env.DB_POOL_MAX,
+              statementTimeoutMs: env.DB_STATEMENT_TIMEOUT_MS,
+              ...(onQuery ? { onQuery } : {}),
+            }),
+        },
+        {
+          // A few connections of its own: a burst of searches must not take the feed's.
+          provide: SEARCH_DB,
+          useFactory: () =>
+            createDb({
+              connectionString: env.DATABASE_URL,
+              max: SEARCH_POOL_MAX,
+              statementTimeoutMs: SEARCH_TIMEOUT_MS,
               ...(onQuery ? { onQuery } : {}),
             }),
         },
@@ -79,13 +95,13 @@ export class InfraModule implements OnApplicationShutdown {
             }),
         },
       ],
-      exports: [ENV, DB, REDIS, JOBS, STORAGE],
+      exports: [ENV, DB, SEARCH_DB, REDIS, JOBS, STORAGE],
     };
   }
 
   async onApplicationShutdown() {
     await this.queues.close();
     this.redis.close();
-    await this.db.close();
+    await Promise.all([this.db.close(), this.searchDb.close()]);
   }
 }

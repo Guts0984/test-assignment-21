@@ -24,7 +24,7 @@ export const failAbandoned = (db: Db) => async () => {
   );
 };
 
-/** Removes expired archives, and uploads that no post or profile took within a day. */
+/** Removes expired archives, uploads nobody used within a day, and replaced avatars. */
 export const removeExpired = (db: Db, storage: Storage) => async () => {
   const archives = await rows<{ id: string; objectKey: string | null }>(
     db.pool,
@@ -42,8 +42,10 @@ export const removeExpired = (db: Db, storage: Storage) => async () => {
     db.pool,
     `DELETE FROM photos WHERE id IN (
        SELECT id FROM photos ph
-       WHERE post_id IS NULL AND purpose = 'post'
-         AND created_at < clock_timestamp() - interval '24 hours' LIMIT $1
+       WHERE post_id IS NULL
+         AND created_at < clock_timestamp() - interval '24 hours'
+         AND NOT EXISTS (SELECT 1 FROM users u WHERE u.avatar_photo_id = ph.id)
+       LIMIT $1
        FOR UPDATE SKIP LOCKED)
      RETURNING id, original_key AS "originalKey"`,
     [BATCH],

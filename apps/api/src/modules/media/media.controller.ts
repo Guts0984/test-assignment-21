@@ -16,7 +16,7 @@ import { MediaService } from './media.service';
 /** Post photos are rechecked after a second, so a lost permission takes effect at once. */
 const CACHE = {
   post: 'private, max-age=1, must-revalidate',
-  avatar: 'private, max-age=86400, immutable',
+  avatar: 'private, max-age=60, must-revalidate',
 } as const;
 
 @ApiTags('media')

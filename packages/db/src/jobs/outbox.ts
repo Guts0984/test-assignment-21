@@ -29,12 +29,24 @@ export const enqueue = async <K extends JobKind>(
 const OPEN = `done_at IS NULL AND failed_at IS NULL AND available_at <= clock_timestamp()
   AND (lease_until IS NULL OR lease_until < clock_timestamp())`;
 
-/** Takes the job for `leaseSec`. `undefined`: done, running elsewhere, or not due. */
+/**
+ * Takes the job for `leaseSec`. `undefined`: done, running elsewhere, or not due. A job that has
+ * used up its attempts without ever reporting a failure took its process down each time, so it
+ * is given up here.
+ */
 export const claim = async (
   db: Queryable,
   id: string,
   leaseSec: number,
+  maxAttempts = Number.MAX_SAFE_INTEGER,
 ): Promise<ClaimedJob | undefined> => {
+  const exhausted = await db.query(
+    `UPDATE outbox SET failed_at = clock_timestamp(), lease_until = NULL,
+       last_error = coalesce(last_error, 'the worker died while running this job')
+     WHERE id = $1 AND attempts >= $2::bigint AND ${OPEN}`,
+    [id, maxAttempts],
+  );
+  if (exhausted.rowCount) return undefined;
   const [job] = await rows<ClaimedJob>(
     db,
     `UPDATE outbox SET attempts = attempts + 1,
