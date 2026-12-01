@@ -17,5 +17,6 @@ export const testStack = {
     REDIS_HOST_PORT: '63891',
     MINIO_HOST_PORT: '9200',
     EDGE_SUBNET: '172.31.251.0/24',
+    BACKEND_SUBNET: '172.31.248.0/24',
   },
 };

@@ -18,6 +18,7 @@ export const createStack = (env: BenchEnv, cpus: CpuPlan) => {
     REDIS_HOST_PORT: String(PORTS.redis),
     MINIO_HOST_PORT: String(PORTS.minio),
     EDGE_SUBNET: '172.31.252.0/24',
+    BACKEND_SUBNET: '172.31.247.0/24',
     BENCH_CPUSET: cpus.stack,
     SEED_ENABLED: 'false',
   };

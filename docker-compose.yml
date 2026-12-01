@@ -146,8 +146,13 @@ services:
       timeout: 3s
       retries: 20
 
+# Fixed addresses: left to Docker, a network can land on the range of the router you are
+# connected to, and the laptop then answers for the router itself.
 networks:
-  backend: {}
+  backend:
+    ipam:
+      config:
+        - subnet: ${BACKEND_SUBNET}
   edge:
     ipam:
       config:
