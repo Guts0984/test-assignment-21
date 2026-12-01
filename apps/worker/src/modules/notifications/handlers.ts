@@ -15,7 +15,13 @@ export const notify = (db: Db) => async (event: JobPayload<'notify'>) => {
   if (event.added) {
     await db.pool.query(
       `INSERT INTO notification_groups (recipient_id, type, group_key, post_id, last_event_at)
-       SELECT $1, $2, $3, $4::bigint, least($5::timestamptz, clock_timestamp())
+       SELECT $1, $2, $3, $4::bigint,
+         -- One job stands for all likes of a second, so the newest like gives the time.
+         coalesce(
+           (SELECT created_at FROM likes
+            WHERE $2 = 'like' AND post_id = $4::bigint AND user_id <> $1
+            ORDER BY created_at DESC LIMIT 1),
+           least($5::timestamptz, clock_timestamp()))
        WHERE $4::bigint IS NULL OR EXISTS (
          SELECT 1 FROM posts WHERE id = $4::bigint AND author_id = $1 AND deleted_at IS NULL)
        ON CONFLICT (recipient_id, type, group_key) DO UPDATE

@@ -1,4 +1,4 @@
-import { notBlockedSql } from '@app/db';
+import { likeCountSql, notBlockedSql } from '@app/db';
 
 /**
  * Nobody is stored in a notification group: its people are read from the likes, comments and
@@ -32,7 +32,7 @@ export const EVENTS = [likes, comments, follows, requests].join('\nUNION ALL\n')
 
 /** A like group of a popular post has too many rows to count: the post's counter minus the hidden. */
 export const LIKE_COUNT = `
-  coalesce((SELECT like_count FROM post_counters WHERE post_id = g.post_id), 0)
+  ${likeCountSql('g.post_id')}
   - (SELECT count(*) FROM likes l WHERE l.post_id = g.post_id AND l.user_id = $1)::int
   - (SELECT count(*) FROM likes l
      WHERE l.post_id = g.post_id AND l.user_id IN (

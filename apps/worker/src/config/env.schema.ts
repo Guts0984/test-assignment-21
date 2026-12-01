@@ -28,6 +28,10 @@ export const envSchema = z.object({
   PHOTO_CONCURRENCY: int(3),
   SHARP_CONCURRENCY: int(1),
   EXPORT_CONCURRENCY: int(1),
+  /** How often pending like deltas are folded into the post counters. */
+  COUNTER_ROLLUP_MS: int(500),
+  /** How often all counters are recounted from the tables as a safety net. */
+  COUNTER_RECONCILE_SEC: int(600),
   EXPORT_RETENTION_HOURS: int(24),
   /** One person gets at most one notification message per this interval. */
   NOTIFY_MIN_INTERVAL_MS: int(1000, 100),

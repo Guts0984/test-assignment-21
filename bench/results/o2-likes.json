@@ -1,0 +1,69 @@
+{
+  "label": "o2-likes",
+  "date": "2026-12-01T15:57:28.082Z",
+  "commit": "95fa58e",
+  "machine": {
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+    "logicalCpus": 8,
+    "memoryGb": 19,
+    "stackCpus": "0,1,2,3",
+    "loadCpus": "4,5,6,7",
+    "note": "load generator on separate logical CPUs that share physical cores with the stack"
+  },
+  "data": {
+    "users": 50001,
+    "posts": 100020,
+    "starFollowers": 50000,
+    "readerFollowsMin": 2000,
+    "cohortFollowsMin": 200,
+    "exporterPosts": 20000,
+    "exporterLikes": 50000,
+    "seconds": 25.3,
+    "megabytes": 767
+  },
+  "results": [
+    {
+      "id": "4",
+      "name": "3,000 likes and unlikes per second on one post",
+      "p50": 5395.791081333358,
+      "p95": 6154.632903999998,
+      "budget": "p95 < 30 ms, also during kill -9; exact count; no timeouts",
+      "pass": false,
+      "details": {
+        "steady requests": 90000,
+        "steady p50 ms": 5395.8,
+        "steady p95 ms": 6154.6,
+        "steady max ms": 6428.9,
+        "steady failed": 62375,
+        "kill -9 of an api copy requests": 60000,
+        "kill -9 of an api copy p50 ms": 5775.3,
+        "kill -9 of an api copy p95 ms": 6821.6,
+        "kill -9 of an api copy max ms": 7154,
+        "kill -9 of an api copy failed": 48061,
+        "counter exact after ms": 23985.4,
+        "counter exact after kill ms": 1485.5
+      }
+    },
+    {
+      "id": "5",
+      "name": "10,000 likes in a minute → one notification",
+      "p50": 13.853966999973636,
+      "p95": 16.684421000012662,
+      "budget": "1 grouped notification; not 10,000 rows; socket ≤ 1/s",
+      "pass": true,
+      "details": {
+        "like requests": 10000,
+        "like p50 ms": 13.9,
+        "like p95 ms": 16.7,
+        "like max ms": 55.7,
+        "like failed": 0,
+        "notification rows for the post": 1,
+        "notification rows of the author": 1,
+        "people in the group": 10000,
+        "socket messages": 61,
+        "smallest gap between messages ms": 1002.7,
+        "jobs finished after last like ms": 1511.7
+      }
+    }
+  ]
+}

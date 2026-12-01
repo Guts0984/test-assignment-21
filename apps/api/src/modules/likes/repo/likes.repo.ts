@@ -1,44 +1,94 @@
-import { rows } from '@app/db';
+import { canSeePostsSql, likeCountSql, pgErrorCode, rows, type Db } from '@app/db';
 import type { LikeState } from '@app/shared';
-import type { Jobs } from '../../../infra/jobs';
-import { notify } from '../../notifications/repo/notify';
-import { visiblePostAuthor } from '../../posts/repo/posts.repo';
 
-const ADD =
-  'INSERT INTO likes (post_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING 1';
-const REMOVE = 'DELETE FROM likes WHERE post_id = $1 AND user_id = $2 RETURNING 1';
+export type LikeOp = { readonly userId: number; readonly postId: string; readonly liked: boolean };
 
 /**
- * Sets whether the viewer likes the post. The counter moves only when a row really appeared
- * or disappeared, so repeats and races change nothing twice.
+ * One statement, and therefore one transaction, for a whole batch:
+ * - only posts the person may see are touched;
+ * - a like row appears or disappears at most once, however often it is asked for;
+ * - the counter moves, by one delta row per post, only for rows that really changed;
+ * - one notification job per post and second, due when that second is over, so that it
+ *   accounts for every like of it.
+ * Rows are written in key order, which keeps concurrent batches from deadlocking.
  */
-export const setLike = (
-  jobs: Jobs,
-  viewer: number,
-  postId: string,
-  liked: boolean,
-): Promise<LikeState | undefined> =>
-  jobs.transaction(async (tx, emit) => {
-    const author = await visiblePostAuthor(tx, viewer, postId);
-    if (author === undefined) return undefined;
-    const changed = await rows(tx, liked ? ADD : REMOVE, [postId, viewer]);
-    if (changed.length > 0) {
-      await tx.query('UPDATE post_counters SET like_count = like_count + $2 WHERE post_id = $1', [
-        postId,
-        liked ? 1 : -1,
-      ]);
-      await notify(emit, {
-        type: 'like',
-        recipientId: author,
-        postId,
-        actorId: viewer,
-        added: liked,
-      });
+const APPLY = `
+WITH input AS (
+  SELECT * FROM unnest($1::int[], $2::bigint[], $3::bool[]) AS t(user_id, post_id, liked)
+), visible AS (
+  SELECT i.user_id, i.post_id, i.liked, u.id AS author_id
+  FROM input i
+  JOIN posts p ON p.id = i.post_id AND p.deleted_at IS NULL
+  JOIN users u ON u.id = p.author_id
+  WHERE ${canSeePostsSql('i.user_id', 'u.id', 'u.is_private')}
+), added AS (
+  INSERT INTO likes (post_id, user_id)
+  SELECT post_id, user_id FROM visible WHERE liked ORDER BY post_id, user_id
+  ON CONFLICT DO NOTHING
+  RETURNING post_id, user_id
+), removed AS (
+  DELETE FROM likes l USING visible v
+  WHERE NOT v.liked AND l.post_id = v.post_id AND l.user_id = v.user_id
+  RETURNING l.post_id, l.user_id
+), changed AS (
+  SELECT post_id, user_id, 1 AS delta FROM added
+  UNION ALL SELECT post_id, user_id, -1 FROM removed
+), moved AS (
+  SELECT post_id, sum(delta)::int AS delta FROM changed GROUP BY post_id
+), deltas AS (
+  INSERT INTO counter_deltas (post_id, likes)
+  SELECT post_id, delta FROM moved WHERE delta <> 0
+), jobs AS (
+  INSERT INTO outbox (kind, dedupe_key, payload, available_at)
+  SELECT DISTINCT ON (c.post_id)
+         'notify',
+         'notify:like:' || c.post_id || ':' || floor(extract(epoch FROM bucket.ends)),
+         jsonb_build_object('type', 'like', 'recipientId', v.author_id,
+           'postId', c.post_id::text, 'actorId', c.user_id,
+           'added', true, 'at', to_char(bucket.ends AT TIME ZONE 'UTC',
+                                        'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+         bucket.ends
+  FROM changed c
+  JOIN visible v ON v.post_id = c.post_id AND v.user_id = c.user_id
+  CROSS JOIN (SELECT date_trunc('second', clock_timestamp()) + interval '1 second' AS ends) bucket
+  WHERE c.user_id <> v.author_id
+  ORDER BY c.post_id, c.delta DESC
+  ON CONFLICT (dedupe_key) DO NOTHING
+)
+SELECT v.user_id AS "userId", v.post_id::text AS "postId", v.liked,
+       ${likeCountSql('v.post_id')} + coalesce(m.delta, 0) AS "likeCount"
+FROM visible v LEFT JOIN moved m ON m.post_id = v.post_id`;
+
+type Applied = LikeState & { userId: number; postId: string };
+
+const DEADLOCK = '40P01';
+const ATTEMPTS = 4;
+
+const run = async (db: Db, params: unknown[]): Promise<Applied[]> => {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await rows<Applied>(db.pool, APPLY, params);
+    } catch (error) {
+      if (attempt >= ATTEMPTS || pgErrorCode(error) !== DEADLOCK) throw error;
     }
-    const [counter] = await rows<{ likeCount: number }>(
-      tx,
-      'SELECT like_count AS "likeCount" FROM post_counters WHERE post_id = $1',
-      [postId],
-    );
-    return { liked, likeCount: counter?.likeCount ?? 0 };
-  });
+  }
+};
+
+/** `undefined` for a post that does not exist or the person may not see. */
+export const applyLikes = async (
+  db: Db,
+  batch: readonly LikeOp[],
+): Promise<(LikeState | undefined)[]> => {
+  const applied = await run(db, [
+    batch.map((op) => op.userId),
+    batch.map((op) => op.postId),
+    batch.map((op) => op.liked),
+  ]);
+  const byKey = new Map(
+    applied.map(({ userId, postId, liked, likeCount }) => [
+      `${userId}:${postId}`,
+      { liked, likeCount },
+    ]),
+  );
+  return batch.map((op) => byKey.get(`${op.userId}:${op.postId}`));
+};

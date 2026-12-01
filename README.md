@@ -149,6 +149,39 @@ figures are somewhat pessimistic.
 | 2 | posts repeated across pages | 0 | 0 |
 | 2 | pages 46-50 p95 ms | 2241.5 | 7 |
 
+### O2 — Batched like writes and one notification job per second (processes 4 and 5)
+
+- **Bottleneck:** every like was its own transaction of seven round trips, all of them queued on
+  the one counter row of a popular post, and every like also created a notification job.
+- **How it was found:** reading the statements of one like against the baseline: counter row lock
+  held until commit, so one hot post allows about one like per commit time. In process 5 the
+  10,000 jobs finished 30 s after the last like.
+- **Change:** each API copy collects likes for `LIKE_BATCH_MS` (8 ms) and writes a whole batch in
+  one statement: insert or delete the like rows, add one row per post to `counter_deltas`, and at
+  most one notification job per post and second. Counts are read as total plus pending deltas;
+  the worker folds the deltas every 500 ms and recounts everything as a safety net every 10 min.
+  The reply is sent only after the batch has committed.
+- **Result:** process 5 passes. Process 4 **did not improve** with this change alone: the API
+  processes were still out of CPU (see O3).
+- **Cost:** up to 8 ms added to a like. A new table and a folding job. Reading a count sums the
+  pending deltas (a few hundred rows for the hottest post). A like of one batch fails together
+  with its batch. A notification can arrive about a second later.
+- The load generator now raises process 4 and 9 to full rate in steps before measuring; the
+  baseline figures were taken without the steps.
+
+<!-- journal: before=baseline after=o2-likes processes=4,5 -->
+
+| # | Figure | Before | After |
+| --- | --- | --- | --- |
+| 4 | p50 / p95 ms, result | 5693.7 / 6148.8 / FAIL | 5395.8 / 6154.6 / FAIL |
+| 4 | kill -9 of an api copy p95 ms | 7286 | 6821.6 |
+| 4 | steady failed | 87659 | 62375 |
+| 4 | counter exact after ms | -1 | 23985.4 |
+| 5 | p50 / p95 ms, result | 5000.5 / 5002.0 / FAIL | 13.9 / 16.7 / PASS |
+| 5 | people in the group | 10000 | 10000 |
+| 5 | smallest gap between messages ms | 997.5 | 1002.7 |
+| 5 | jobs finished after last like ms | 30602.8 | 1511.7 |
+
 ## Demo logins
 
 Password for every account: the `SEED_PASSWORD` value in `.env` (`demo-password-123` in `.env.example`).

@@ -27,8 +27,12 @@ export const insertUser = async (
     });
     return 'created';
   } catch (error) {
-    if (pgErrorCode(error) === UNIQUE_VIOLATION) return 'duplicate';
-    throw error;
+    if (pgErrorCode(error) !== UNIQUE_VIOLATION) throw error;
+    // A new account ends with a commit that waits for the disk. A refused one rolls back
+    // without waiting, so it commits an empty transaction: on a slow disk the difference
+    // would otherwise tell whether an e-mail is registered.
+    await withTx(db.pool, (tx) => tx.query('SELECT pg_current_xact_id()'));
+    return 'duplicate';
   }
 };
 

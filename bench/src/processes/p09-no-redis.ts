@@ -3,7 +3,7 @@ import type { Context } from '../context';
 import { openLoop, pause, type Sample } from '../load/drivers';
 import { round, summary } from '../load/stats';
 import type { Result } from '../report/report';
-import { likeRequest, likerTokens } from './likes';
+import { likeRequest, likerTokens, warmUp } from './likes';
 import { feedLoad } from './p01-feed-first';
 import { drained, publishPost, settleMs, timing } from './shared';
 
@@ -25,6 +25,7 @@ export const p09 = async (context: Context): Promise<Result> => {
   const postId = await publishPost(context, DATA.authors.first + 102, 'no redis');
   const fire = likeRequest(context, postId, tokens);
   await feedLoad(context, 5_000);
+  await warmUp(3_000, fire);
   const redis = await context.stack.one('redis');
 
   const outage = (async () => {

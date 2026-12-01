@@ -3,7 +3,7 @@ import type { Context } from '../context';
 import { openLoop, pause } from '../load/drivers';
 import { round, summary } from '../load/stats';
 import type { Result } from '../report/report';
-import { likeRequest, likerTokens } from './likes';
+import { likeRequest, likerTokens, warmUp } from './likes';
 import { drained, publishPost, settleMs, timing } from './shared';
 
 const RATE = 3_000;
@@ -15,7 +15,7 @@ export const p04 = async (context: Context): Promise<Result> => {
   const tokens = await likerTokens(context);
   const postId = await publishPost(context, DATA.authors.first + 100, 'hot post');
   const fire = likeRequest(context, postId, tokens);
-  await openLoop({ rate: RATE, durationMs: 5_000, fire });
+  await warmUp(RATE, fire);
   const steady = await openLoop({ rate: RATE, durationMs: 30_000, fire });
   const settled = await settleMs(context, postId);
 

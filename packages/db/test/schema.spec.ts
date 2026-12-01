@@ -2,7 +2,12 @@ import { canSeePosts, canSeeProfile, postIdTimeMs } from '@app/shared';
 import { randomBytes } from 'node:crypto';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { createDb } from '../src/pool';
-import { counterMismatches } from '../src/sql/counters';
+import {
+  counterMismatches,
+  foldCounterDeltas,
+  likeCountSql,
+  reconcileCounters,
+} from '../src/sql/counters';
 import { canSeePostsSql, canSeeProfileSql } from '../src/sql/visibility';
 import { pgErrorCode, rows } from '../src/tx';
 
@@ -152,5 +157,51 @@ describe('SQL visibility predicate', () => {
   it('always shows a private person their own posts', async () => {
     const me = await user(true);
     expect(await ask(me, me)).toEqual({ posts: true, profile: true });
+  });
+});
+
+describe('counter folding', () => {
+  const liked = async (count: number) => {
+    const author = await user();
+    const { id } = await post(author);
+    await db.pool.query('INSERT INTO post_counters (post_id) VALUES ($1)', [id]);
+    for (let i = 0; i < count; i += 1) {
+      await db.pool.query('INSERT INTO likes (post_id, user_id) VALUES ($1, $2)', [
+        id,
+        await user(),
+      ]);
+      await db.pool.query('INSERT INTO counter_deltas (post_id, likes) VALUES ($1, 1)', [id]);
+    }
+    return id;
+  };
+  const shown = async (id: string) =>
+    (await rows<{ n: number }>(db.pool, `SELECT ${likeCountSql('$1::bigint')} AS n`, [id]))[0]!.n;
+  const mine = async (id: string) => (await counterMismatches(db.pool)).filter((m) => m.id === id);
+
+  it('shows the same number before, during and after folding, whoever folds', async () => {
+    const id = await liked(5);
+    expect(await shown(id)).toBe(5);
+    const [during] = await Promise.all([
+      shown(id),
+      foldCounterDeltas(db.pool),
+      foldCounterDeltas(db.pool),
+      foldCounterDeltas(db.pool),
+    ]);
+    expect(during).toBe(5);
+    expect(await shown(id)).toBe(5);
+    expect(await rows(db.pool, 'SELECT 1 FROM counter_deltas WHERE post_id = $1', [id])).toEqual(
+      [],
+    );
+    expect(await mine(id)).toEqual([]);
+  });
+
+  it('repairs a counter that drifted', async () => {
+    const id = await liked(2);
+    await db.pool.query('UPDATE post_counters SET comment_count = 9 WHERE post_id = $1', [id]);
+    await db.pool.query('INSERT INTO counter_deltas (post_id, likes) VALUES ($1, 40)', [id]);
+    expect(await mine(id)).toHaveLength(2);
+    await reconcileCounters(db.pool);
+    expect(await mine(id)).toEqual([]);
+    expect(await shown(id)).toBe(2);
   });
 });

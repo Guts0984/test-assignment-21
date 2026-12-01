@@ -56,6 +56,8 @@ export const envSchema = z.object({
   MEDIA_ACCEL: z.stringbool().default(false),
   EXPORT_LINK_SECRET: z.string().min(32),
   EXPORT_LINK_TTL_SEC: int(300),
+  /** Likes arriving within this window are committed together. */
+  LIKE_BATCH_MS: int(8, 0),
   ...limits,
 });
 

@@ -15,9 +15,10 @@ export const createLocalLimiter = (now: () => number = Date.now) => {
   const windows = new Map<string, { count: number; readonly resetAt: number }>();
   const makeRoom = (at: number) => {
     for (const [key, window] of windows) if (window.resetAt <= at) windows.delete(key);
-    // A Map iterates in insertion order, so this drops the oldest windows first.
+    // A Map iterates in insertion order, so this drops the oldest windows first. A tenth is
+    // freed at once, so that this walk over every key happens rarely, not for each new one.
     for (const key of windows.keys()) {
-      if (windows.size < MAX_LOCAL_KEYS) break;
+      if (windows.size <= MAX_LOCAL_KEYS * 0.9) break;
       windows.delete(key);
     }
   };

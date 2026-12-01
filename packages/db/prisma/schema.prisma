@@ -34,6 +34,14 @@ model comments {
   @@index([post_id, id(sort: Desc)], map: "comments_post")
 }
 
+model counter_deltas {
+  id      BigInt @id @default(autoincrement())
+  post_id BigInt
+  likes   Int
+
+  @@index([post_id], map: "counter_deltas_post")
+}
+
 model exports {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   user_id    Int

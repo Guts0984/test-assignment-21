@@ -1,4 +1,4 @@
-import { canSeePostsSql, rows, type Queryable } from '@app/db';
+import { canSeePostsSql, likeCountSql, rows, type Queryable } from '@app/db';
 import type { PostCard } from '@app/shared';
 
 type CardRow = Omit<PostCard, 'publishedAt' | 'author'> & {
@@ -12,7 +12,7 @@ type CardRow = Omit<PostCard, 'publishedAt' | 'author'> & {
 const CARDS = `
 SELECT p.id::text AS id, p.text, p.published_at AS "publishedAt",
        u.id AS "authorId", u.username, u.name, u.avatar_photo_id AS "avatarPhotoId",
-       coalesce(c.like_count, 0) AS "likeCount",
+       ${likeCountSql('p.id')} AS "likeCount",
        coalesce(c.comment_count, 0) AS "commentCount",
        EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = $1) AS "likedByMe",
        coalesce((SELECT json_agg(json_build_object('id', ph.id, 'width', ph.width,

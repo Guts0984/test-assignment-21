@@ -1,7 +1,9 @@
 import {
   bullPrefix,
   createQueues,
+  foldCounterDeltas,
   purgeDone,
+  reconcileCounters,
   takeDue,
   type Db,
   type RedisHandle,
@@ -121,6 +123,15 @@ export class OutboxService implements OnApplicationBootstrap, OnApplicationShutd
       every(env.OUTBOX_POLL_MS, reconcile, report),
       every(PURGE_EVERY_MS, () => purgeDone(db.pool, DONE_RETENTION_SEC), report),
       every(PURGE_EVERY_MS, removeExpired(db, storage), report),
+      every(env.COUNTER_ROLLUP_MS, () => foldCounterDeltas(db.pool), report),
+      every(
+        env.COUNTER_RECONCILE_SEC * 1000,
+        async () => {
+          const wrong = await reconcileCounters(db.pool);
+          if (wrong.length > 0) this.logger.warn(`corrected ${wrong.length} counters`);
+        },
+        report,
+      ),
       every(env.OUTBOX_LEASE_SEC * 1000, failAbandoned(db), report),
       // Ticks faster than the interval so a pending message leaves soon after it may.
       every(

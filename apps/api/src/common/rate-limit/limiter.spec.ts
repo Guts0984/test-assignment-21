@@ -23,8 +23,13 @@ describe('local limiter', () => {
 
   it('stays bounded under a flood of distinct keys', () => {
     const hit = createLocalLimiter(() => 0);
-    for (let i = 0; i < 60_000; i += 1) hit(`k${i}`, rule);
-    expect(hit('k59999', rule).allowed).toBe(true);
+    const began = performance.now();
+    for (let i = 0; i < 200_000; i += 1) hit(`k${i}`, rule);
+    // Walking all keys for every new one would take minutes.
+    expect(performance.now() - began).toBeLessThan(5_000);
+    expect(hit('k199999', rule).allowed).toBe(true);
+    // The oldest were dropped to stay within bounds.
+    expect(hit('k0', rule)).toMatchObject({ allowed: true });
   });
 });
 
