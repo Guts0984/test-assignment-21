@@ -1,0 +1,32 @@
+{
+  "label": "o4-search",
+  "date": "2026-12-01T20:31:00.475Z",
+  "commit": "7459408",
+  "machine": {
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+    "logicalCpus": 8,
+    "memoryGb": 19,
+    "stackCpus": "0,1,2,3",
+    "loadCpus": "4,5,6,7",
+    "note": "load generator on separate logical CPUs that share physical cores with the stack"
+  },
+  "results": [
+    {
+      "id": "6",
+      "name": "People search, 50 rps, prefixes and one-letter typos",
+      "p50": 7.571453000000474,
+      "p95": 19.892954000002646,
+      "budget": "p95 < 30 ms",
+      "pass": true,
+      "details": {
+        "search requests": 1500,
+        "search p50 ms": 7.6,
+        "search p95 ms": 19.9,
+        "search max ms": 132.5,
+        "search failed": 0,
+        "expected person missing": 0,
+        "empty answers": 0
+      }
+    }
+  ]
+}

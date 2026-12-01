@@ -18,7 +18,7 @@ services:
     mem_limit: 2g
     shm_size: 256m
     # Keeps the write-ahead log small: the data set must fit in 1 GB on disk.
-    command: ['postgres', '-c', 'max_wal_size=192MB', '-c', 'min_wal_size=64MB']
+    command: ['postgres', '-c', 'jit=off', '-c', 'max_wal_size=192MB', '-c', 'min_wal_size=64MB']
   redis:
     <<: *bench
     mem_limit: 256m

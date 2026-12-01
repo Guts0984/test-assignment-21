@@ -18,6 +18,9 @@ x-image: &image
 services:
   postgres:
     image: postgres:16-alpine
+    # JIT compiles code for queries whose estimated cost is high, which for short queries costs
+    # far more than it saves: 50 ms to compile a search that runs in 0.5 ms.
+    command: ['postgres', '-c', 'jit=off']
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

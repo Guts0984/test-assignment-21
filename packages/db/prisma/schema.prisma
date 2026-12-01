@@ -224,6 +224,18 @@ model users {
   refresh_tokens                                     refresh_tokens[]
   user_counters                                      user_counters?
   photos_users_avatar_photo_idTophotos               photos?               @relation("users_avatar_photo_idTophotos", fields: [avatar_photo_id], references: [id], onUpdate: NoAction, map: "users_avatar_fk")
+}
 
-  @@index([username(ops: raw("gin_trgm_ops"))], map: "users_username_trgm", type: Gin)
+model search_words {
+  user_id Int
+  word    String
+
+  @@id([user_id, word])
+}
+
+model search_keys {
+  key  String
+  word String
+
+  @@id([key, word])
 }

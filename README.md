@@ -212,6 +212,34 @@ figures are somewhat pessimistic.
 | 5 | smallest gap between messages ms | 1002.7 | 1003.3 |
 | 5 | jobs finished after last like ms | 1511.7 | 1507.4 |
 
+### O4 — People search (process 6)
+
+- **Bottleneck:** every search compared the query with every word of every user (50,000 users,
+  200,000 words) using an edit-distance function; under 50 requests per second all of them timed
+  out at 5 s.
+- **How it was found:** `EXPLAIN (ANALYZE, BUFFERS)` showed a sequential scan of `users` with
+  50,000 loops. After the first fix the same tool showed `Execution Time: 50 ms` for plan nodes
+  that took 0.5 ms in total: Postgres compiled code (JIT) for a query its cost estimate wrongly
+  called expensive.
+- **Change:** two derived tables kept current by a trigger on `users`: `search_words` (nick, full
+  name, each word of the name) for prefix lookups on a byte-ordered index, and `search_keys` (the
+  first six letters of each word, whole and with one letter deleted, once per distinct word) to
+  find words one slip away. Exact beginnings are looked up first; the typo path runs only if they
+  do not fill the answer, in two steps so that the second is planned for the few words found.
+  Words that are the query with one slip come before words that only begin like it. Candidates
+  are ranked by followers first and checked for visibility one by one until ten pass. JIT is off.
+- **Cost:** about 850,000 extra rows (60 MB), written when a nick or name changes (a few rows
+  per user). A typo is found only inside one word and within its first letters; a typo in the
+  second word of a multi-word query is not corrected.
+
+<!-- journal: before=baseline after=o4-search processes=6 -->
+
+| # | Figure | Before | After |
+| --- | --- | --- | --- |
+| 6 | p50 / p95 ms, result | 5001.4 / 5002.5 / FAIL | 7.6 / 19.9 / PASS |
+| 6 | expected person missing | 0 | 0 |
+| 6 | search failed | 1500 | 0 |
+
 ## Demo logins
 
 Password for every account: the `SEED_PASSWORD` value in `.env` (`demo-password-123` in `.env.example`).

@@ -116,6 +116,8 @@ export const ENGAGEMENT = [
 ] as const;
 
 export const COUNTERS = [
+  // Loaded with triggers off, so the search tables are built in one pass.
+  `SELECT refresh_search(NULL)`,
   `INSERT INTO post_counters (post_id, like_count, comment_count)
    SELECT p.id, coalesce(l.n, 0), coalesce(c.n, 0)
    FROM posts p
