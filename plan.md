@@ -190,7 +190,7 @@ Test roots: `U` = colocated `*.spec.ts`; `int/` = `apps/api/test/int/`; `wint/` 
 | `apps/web/app`, `apps/web/pages/README.md` | Next route files only; note that keeps Next off the FSD `pages` layer |
 | `apps/web/src/{app,pages,widgets,features,entities,shared}` | FSD layers; generated client in `shared/api` |
 | `packages/shared/src/{schemas,errors,visibility,cursor,limits,ids}` | pure rules and zod schemas, no IO |
-| `packages/db` | Prisma schema, SQL migrations, visibility SQL fragment, seed (used by api and worker) |
+| `packages/db` | Server-side code shared by api and worker: Prisma schema, SQL migrations, visibility SQL, outbox and queues, Redis handle, seed |
 | `bench/` | data generator, 10 processes, report, results JSON |
 | `infra/{nginx,docker}`, `docker-compose.yml`, `docker-compose.{bench,test}.yml` | proxy config, Dockerfiles, stacks |
 | `scripts/`, `docs/` | checks and smoke; `BUGS_FOUND.md`, `SECURITY-TESTS.md` |
@@ -426,7 +426,7 @@ O-blocks are hypotheses: the order follows what the baseline shows; a no-gain on
 - [x] B2 database
 - [x] B3 api core I
 - [x] B4 api core II
-- [ ] B5 outbox, fan-out, notifications
+- [x] B5 outbox, fan-out, notifications
 - [ ] B6 photos, export, realtime
 - [ ] B7 web I
 - [ ] B8 web II

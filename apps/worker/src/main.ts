@@ -5,9 +5,11 @@ import { env } from './config/env';
 import { WorkerModule } from './worker.module';
 
 const bootstrap = async () => {
-  const app = await NestFactory.createApplicationContext(WorkerModule);
+  const app = await NestFactory.createApplicationContext(WorkerModule.forRoot(env), {
+    logger: ['log', 'warn', 'error'],
+  });
   app.enableShutdownHooks();
-  new Logger('worker').log(`started in ${env.NODE_ENV} mode`);
+  new Logger('worker').log(`ready (${env.NODE_ENV})`);
 };
 
 void bootstrap();

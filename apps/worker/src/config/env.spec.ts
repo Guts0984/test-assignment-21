@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseEnv } from './env.schema';
+import { envSchema, parseEnv } from './env.schema';
 
 const valid = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
@@ -29,5 +30,13 @@ describe('worker env', () => {
   it('never echoes a rejected value', () => {
     const result = parseEnv({ ...valid, MINIO_ROOT_PASSWORD: 'hunter2' });
     expect(!result.ok && result.problems.join()).not.toContain('hunter2');
+  });
+
+  it('is fully listed in .env.example', () => {
+    const example = readFileSync(`${__dirname}/../../../../.env.example`, 'utf8');
+    const missing = Object.keys(envSchema.shape).filter(
+      (name) => !new RegExp(`^${name}=`, 'm').test(example),
+    );
+    expect(missing).toEqual([]);
   });
 });

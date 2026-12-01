@@ -1,18 +1,23 @@
-import { canSeePostsSql, canSeeProfileSql, rows, withTx, type Db, type Queryable } from '@app/db';
+import { canSeePostsSql, canSeeProfileSql, rows, type Db, type Queryable } from '@app/db';
 import { err, ok, type CreatePostInput, type Result } from '@app/shared';
 import type { PoolClient } from 'pg';
+import type { Jobs } from '../../../infra/jobs';
 
-/** `true` when the post exists, is not deleted and the viewer may see it. */
-export const canSeePost = async (db: Queryable, viewer: number, postId: string) =>
-  (
-    await rows(
-      db,
-      `SELECT 1 FROM posts p JOIN users u ON u.id = p.author_id
-       WHERE p.id = $2 AND p.deleted_at IS NULL
-         AND ${canSeePostsSql('$1::int', 'u.id', 'u.is_private')}`,
-      [viewer, postId],
-    )
-  ).length > 0;
+/** The author, when the post exists, is not deleted and the viewer may see it. */
+export const visiblePostAuthor = async (
+  db: Queryable,
+  viewer: number,
+  postId: string,
+): Promise<number | undefined> => {
+  const [post] = await rows<{ authorId: number }>(
+    db,
+    `SELECT p.author_id AS "authorId" FROM posts p JOIN users u ON u.id = p.author_id
+     WHERE p.id = $2 AND p.deleted_at IS NULL
+       AND ${canSeePostsSql('$1::int', 'u.id', 'u.is_private')}`,
+    [viewer, postId],
+  );
+  return post?.authorId;
+};
 
 const attachPhotos = async (
   tx: PoolClient,
@@ -37,12 +42,12 @@ const attachPhotos = async (
 class Rollback extends Error {}
 
 export const createPost = async (
-  db: Db,
+  jobs: Jobs,
   author: number,
   input: CreatePostInput,
 ): Promise<Result<string, 'photos_unavailable'>> => {
   try {
-    return await withTx(db.pool, async (tx) => {
+    return await jobs.transaction(async (tx, emit) => {
       const [post] = await rows<{ id: string }>(
         tx,
         'INSERT INTO posts (author_id, text) VALUES ($1, $2) RETURNING id',
@@ -56,6 +61,7 @@ export const createPost = async (
         id,
       ]);
       if (!(await attachPhotos(tx, author, id, input.photoIds))) throw new Rollback();
+      await emit('fanout', { postId: id }, id);
       return ok(id);
     });
   } catch (error) {
@@ -64,15 +70,17 @@ export const createPost = async (
   }
 };
 
-export const deletePost = async (db: Db, author: number, postId: string): Promise<boolean> =>
-  withTx(db.pool, async (tx) => {
+export const deletePost = (jobs: Jobs, author: number, postId: string): Promise<boolean> =>
+  jobs.transaction(async (tx, emit) => {
     const deleted = await rows(
       tx,
       `UPDATE posts SET deleted_at = clock_timestamp()
        WHERE id = $1 AND author_id = $2 AND deleted_at IS NULL RETURNING 1`,
       [postId, author],
     );
-    return deleted.length > 0;
+    if (deleted.length === 0) return false;
+    await emit('purgePost', { postId }, postId);
+    return true;
   });
 
 /** `undefined`: there is no such profile for this viewer. */

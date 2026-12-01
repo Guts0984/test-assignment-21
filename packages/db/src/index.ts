@@ -5,3 +5,6 @@ export * from './sql/counters';
 export * from './sql/visibility';
 export * from './tx';
 export type { Prisma } from './generated/client';
+export * from './jobs/outbox';
+export * from './jobs/queues';
+export * from './redis';

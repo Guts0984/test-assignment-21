@@ -2,3 +2,5 @@ export const ENV = Symbol('ENV');
 export const DB = Symbol('DB');
 export const REDIS = Symbol('REDIS');
 export const QUERY_OBSERVER = Symbol('QUERY_OBSERVER');
+export const JOBS = Symbol('JOBS');
+export const QUEUES = Symbol('QUEUES');

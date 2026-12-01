@@ -8,7 +8,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Response } from 'express';
 import type { Env } from '../../config/env.schema';
-import type { RedisHandle } from '../../infra/redis';
+import type { RedisHandle } from '@app/db';
 import { ENV, REDIS } from '../../infra/tokens';
 import type { AuthedRequest } from '../auth/context';
 import { fail } from '../http/fail';

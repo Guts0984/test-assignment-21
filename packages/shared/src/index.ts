@@ -9,3 +9,5 @@ export * from './schemas/paging';
 export * from './cursor/cursor';
 export * from './schemas/post';
 export * from './search/query';
+export * from './jobs/jobs';
+export * from './schemas/notification';

@@ -1,4 +1,11 @@
-import { createDb, type Db } from '@app/db';
+import {
+  createDb,
+  createQueues,
+  createRedis,
+  type Db,
+  type Queues,
+  type RedisHandle,
+} from '@app/db';
 import {
   Global,
   Inject,
@@ -8,8 +15,8 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import type { Env } from '../config/env.schema';
-import { createRedis, type RedisHandle } from './redis';
-import { DB, ENV, QUERY_OBSERVER, REDIS } from './tokens';
+import { createJobs } from './jobs';
+import { DB, ENV, JOBS, QUERY_OBSERVER, QUEUES, REDIS } from './tokens';
 
 export type InfraOptions = {
   readonly env: Env;
@@ -23,6 +30,7 @@ export class InfraModule implements OnApplicationShutdown {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(REDIS) private readonly redis: RedisHandle,
+    @Inject(QUEUES) private readonly queues: Queues,
   ) {}
 
   static forRoot({ env, onQuery }: InfraOptions): DynamicModule {
@@ -53,12 +61,19 @@ export class InfraModule implements OnApplicationShutdown {
               },
             }),
         },
+        {
+          provide: QUEUES,
+          useFactory: (redis: RedisHandle) => createQueues(redis, env.REDIS_KEY_PREFIX),
+          inject: [REDIS],
+        },
+        { provide: JOBS, useFactory: createJobs, inject: [DB, QUEUES] },
       ],
-      exports: [ENV, DB, REDIS],
+      exports: [ENV, DB, REDIS, JOBS],
     };
   }
 
   async onApplicationShutdown() {
+    await this.queues.close();
     this.redis.close();
     await this.db.close();
   }

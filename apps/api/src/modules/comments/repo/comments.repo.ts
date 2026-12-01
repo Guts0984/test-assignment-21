@@ -1,6 +1,8 @@
-import { notBlockedSql, rows, withTx, type Db, type Queryable } from '@app/db';
+import { notBlockedSql, rows, type Db, type Queryable } from '@app/db';
 import type { Comment } from '@app/shared';
-import { canSeePost } from '../../posts/repo/posts.repo';
+import type { Jobs } from '../../../infra/jobs';
+import { notify } from '../../notifications/repo/notify';
+import { visiblePostAuthor } from '../../posts/repo/posts.repo';
 
 type CommentRow = {
   id: string;
@@ -41,7 +43,7 @@ export const listComments = async (
   before: string | undefined,
   limit: number,
 ): Promise<Comment[] | undefined> => {
-  if (!(await canSeePost(db.pool, viewer, postId))) return undefined;
+  if ((await visiblePostAuthor(db.pool, viewer, postId)) === undefined) return undefined;
   return query(
     db.pool,
     `${select(`c.post_id = $2 AND ($3::bigint IS NULL OR c.id < $3)
@@ -52,13 +54,14 @@ export const listComments = async (
 };
 
 export const addComment = (
-  db: Db,
+  jobs: Jobs,
   author: number,
   postId: string,
   text: string,
 ): Promise<Comment | undefined> =>
-  withTx(db.pool, async (tx) => {
-    if (!(await canSeePost(tx, author, postId))) return undefined;
+  jobs.transaction(async (tx, emit) => {
+    const postAuthor = await visiblePostAuthor(tx, author, postId);
+    if (postAuthor === undefined) return undefined;
     const [inserted] = await rows<{ id: string }>(
       tx,
       'INSERT INTO comments (post_id, author_id, text) VALUES ($1, $2, $3) RETURNING id',
@@ -68,6 +71,13 @@ export const addComment = (
       'UPDATE post_counters SET comment_count = comment_count + 1 WHERE post_id = $1',
       [postId],
     );
+    await notify(emit, {
+      type: 'comment',
+      recipientId: postAuthor,
+      postId,
+      actorId: author,
+      added: true,
+    });
     const [comment] = await query(tx, select('c.id = $1'), [inserted?.id]);
     return comment;
   });

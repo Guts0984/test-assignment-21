@@ -5,8 +5,7 @@ import { inject } from 'vitest';
 import { createApp } from '../../src/app.factory';
 import { parseEnv } from '../../src/config/env.schema';
 import { DB, REDIS } from '../../src/infra/tokens';
-import type { RedisHandle } from '../../src/infra/redis';
-import type { Db } from '@app/db';
+import type { Db, RedisHandle } from '@app/db';
 import { testEnvSource } from './env';
 
 export type TestApp = Awaited<ReturnType<typeof startApp>>;

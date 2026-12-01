@@ -6,5 +6,6 @@ allowBuilds:
   '@scarf/scarf': false
   '@swc/core': true
   argon2: true
+  msgpackr-extract: false
   prisma: true
   sharp: false

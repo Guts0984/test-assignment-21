@@ -1,4 +1,4 @@
-import type { RedisHandle } from '../../infra/redis';
+import type { RedisHandle } from '@app/db';
 
 export type Hit = { readonly allowed: boolean; readonly retryAfterSec: number };
 export type Rule = { readonly max: number; readonly windowSec: number };

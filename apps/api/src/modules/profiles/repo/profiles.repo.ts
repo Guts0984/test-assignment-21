@@ -1,6 +1,8 @@
-import { canSeeProfileSql, followsSql, rows, withTx, type Db } from '@app/db';
+import { canSeeProfileSql, followsSql, rows, type Db } from '@app/db';
 import type { Profile, UpdateProfileInput } from '@app/shared';
+import type { Jobs } from '../../../infra/jobs';
 import { approveAllRequests } from '../../graph/repo/follow-edges';
+import { approved } from '../../graph/repo/follow-jobs';
 
 export const findProfile = async (
   db: Db,
@@ -27,8 +29,12 @@ export const findProfile = async (
   return profile;
 };
 
-export const updateProfile = (db: Db, userId: number, input: UpdateProfileInput): Promise<void> =>
-  withTx(db.pool, async (tx) => {
+export const updateProfile = (
+  jobs: Jobs,
+  userId: number,
+  input: UpdateProfileInput,
+): Promise<void> =>
+  jobs.transaction(async (tx, emit) => {
     // The row lock of this update makes concurrent follows wait for the new privacy setting.
     await tx.query(
       `UPDATE users SET name = coalesce($2, name), bio = coalesce($3, bio),
@@ -36,5 +42,8 @@ export const updateProfile = (db: Db, userId: number, input: UpdateProfileInput)
        WHERE id = $1`,
       [userId, input.name ?? null, input.bio ?? null, input.isPrivate ?? null],
     );
-    if (input.isPrivate === false) await approveAllRequests(tx, userId);
+    if (input.isPrivate !== false) return;
+    for (const followerId of await approveAllRequests(tx, userId)) {
+      await approved(emit, followerId, userId);
+    }
   });

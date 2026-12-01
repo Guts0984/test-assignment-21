@@ -1,5 +1,7 @@
-import { canSeeProfileSql, rows, withTx, type Db, type Queryable } from '@app/db';
+import { canSeeProfileSql, rows, type Db, type Queryable } from '@app/db';
 import { err, ok, type FollowState, type Result, type UserSummary } from '@app/shared';
+import type { Jobs } from '../../../infra/jobs';
+import { followed, requested, unfollowed } from './follow-jobs';
 import { addFollow, removeFollow, removeRequest } from './follow-edges';
 
 type Target = { readonly isPrivate: boolean; readonly blocked: boolean };
@@ -31,11 +33,11 @@ const lockRelation = async (
 export type RelationError = 'not_found' | 'self';
 
 export const follow = (
-  db: Db,
+  jobs: Jobs,
   me: number,
   other: number,
 ): Promise<Result<FollowState, RelationError>> =>
-  withTx(db.pool, async (tx) => {
+  jobs.transaction(async (tx, emit) => {
     if (me === other) return err('self' as const);
     const target = await lockRelation(tx, me, other);
     if (!target || target.blocked) return err('not_found' as const);
@@ -46,28 +48,34 @@ export const follow = (
     );
     if (already.length > 0) return ok('following' as const);
     if (target.isPrivate) {
-      await tx.query(
+      const created = await rows(
+        tx,
         `INSERT INTO follow_requests (follower_id, followee_id) VALUES ($1, $2)
-         ON CONFLICT DO NOTHING`,
+         ON CONFLICT DO NOTHING RETURNING 1`,
         [me, other],
       );
+      if (created.length > 0) await requested(emit, me, other, true);
       return ok('requested' as const);
     }
     await removeRequest(tx, me, other);
-    await addFollow(tx, me, other);
+    if (await addFollow(tx, me, other)) await followed(tx, emit, me, other, true);
     return ok('following' as const);
   });
 
 /** Unfollows or withdraws a request. Repeating it changes nothing. */
-export const unfollow = (db: Db, me: number, other: number): Promise<void> =>
-  withTx(db.pool, async (tx) => {
+export const unfollow = (jobs: Jobs, me: number, other: number): Promise<void> =>
+  jobs.transaction(async (tx, emit) => {
     await lockRelation(tx, me, other);
-    await removeFollow(tx, me, other);
-    await removeRequest(tx, me, other);
+    if (await removeFollow(tx, me, other)) await unfollowed(emit, me, other);
+    if (await removeRequest(tx, me, other)) await requested(emit, me, other, false);
   });
 
-export const block = (db: Db, me: number, other: number): Promise<Result<void, RelationError>> =>
-  withTx(db.pool, async (tx) => {
+export const block = (
+  jobs: Jobs,
+  me: number,
+  other: number,
+): Promise<Result<void, RelationError>> =>
+  jobs.transaction(async (tx, emit) => {
     if (me === other) return err('self' as const);
     const target = await lockRelation(tx, me, other);
     if (!target) return err('not_found' as const);
@@ -79,9 +87,13 @@ export const block = (db: Db, me: number, other: number): Promise<Result<void, R
       [me, other],
       [other, me],
     ] as const) {
-      await removeFollow(tx, a, b);
+      if (await removeFollow(tx, a, b)) await unfollowed(emit, a, b);
       await removeRequest(tx, a, b);
     }
+    // Both sides' notification counts can change with a block.
+    await unfollowed(emit, me, other);
+    await requested(emit, me, other, false);
+    await requested(emit, other, me, false);
     return ok(undefined);
   });
 
@@ -89,18 +101,21 @@ export const unblock = async (db: Db, me: number, other: number): Promise<void> 
   await db.prisma.blocks.deleteMany({ where: { blocker_id: me, blocked_id: other } });
 };
 
-export const acceptRequest = (db: Db, me: number, followerId: number): Promise<boolean> =>
-  withTx(db.pool, async (tx) => {
+export const acceptRequest = (jobs: Jobs, me: number, followerId: number): Promise<boolean> =>
+  jobs.transaction(async (tx, emit) => {
     await lockRelation(tx, me, followerId);
     if (!(await removeRequest(tx, followerId, me))) return false;
-    await addFollow(tx, followerId, me);
+    if (await addFollow(tx, followerId, me)) await followed(tx, emit, followerId, me, false);
+    await requested(emit, followerId, me, false);
     return true;
   });
 
-export const rejectRequest = (db: Db, me: number, followerId: number): Promise<boolean> =>
-  withTx(db.pool, async (tx) => {
+export const rejectRequest = (jobs: Jobs, me: number, followerId: number): Promise<boolean> =>
+  jobs.transaction(async (tx, emit) => {
     await lockRelation(tx, me, followerId);
-    return removeRequest(tx, followerId, me);
+    if (!(await removeRequest(tx, followerId, me))) return false;
+    await requested(emit, followerId, me, false);
+    return true;
   });
 
 type ListRow = UserSummary & { position: string };

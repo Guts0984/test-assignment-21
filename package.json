@@ -11,7 +11,7 @@
     "typecheck": "pnpm build:libs && pnpm -r run typecheck",
     "lint": "pnpm build:libs && eslint . --max-warnings 0 && prettier --check . && node scripts/check-layout.mjs && node scripts/check-readme.mjs",
     "format": "prettier --write .",
-    "test": "pnpm build:libs && pnpm -r run test",
+    "test": "pnpm build:libs && pnpm --filter @app/worker build && pnpm -r --workspace-concurrency=1 run test",
     "infra:up": "docker compose up -d --wait postgres redis minio",
     "infra:down": "docker compose down",
     "db:migrate": "node --env-file=.env scripts/run-db.mjs migrate",

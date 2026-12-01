@@ -19,10 +19,18 @@ export const createRedis = (options: RedisOptions) => {
     maxRetriesPerRequest: 0,
     retryStrategy: (times) => Math.min(times * 50, 500),
   });
-  // Connection errors are expected during an outage; failed commands are reported below.
-  client.on('error', () => {
-    client.emit('degraded');
+  // BullMQ manages its own key names and rejects ioredis' keyPrefix, so it gets a sibling.
+  const bull = new Redis(options.url, {
+    enableOfflineQueue: false,
+    maxRetriesPerRequest: null,
+    retryStrategy: (times) => Math.min(times * 50, 500),
   });
+  // Connection errors are expected during an outage; failed commands are reported below.
+  for (const connection of [client, bull]) {
+    connection.on('error', () => {
+      connection.emit('degraded');
+    });
+  }
   return {
     client,
     attempt: async <T>(work: (redis: Redis) => Promise<T>): Promise<T | undefined> => {
@@ -43,8 +51,10 @@ export const createRedis = (options: RedisOptions) => {
           });
         }
       }),
+    bull,
     close: () => {
       client.disconnect();
+      bull.disconnect();
     },
   } as const;
 };

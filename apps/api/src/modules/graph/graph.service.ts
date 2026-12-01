@@ -1,22 +1,26 @@
 import type { Db } from '@app/db';
 import { Inject, Injectable } from '@nestjs/common';
-import { DB } from '../../infra/tokens';
+import type { Jobs } from '../../infra/jobs';
+import { DB, JOBS } from '../../infra/tokens';
 import * as repo from './repo/graph.repo';
 
 @Injectable()
 export class GraphService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(JOBS) private readonly jobs: Jobs,
+  ) {}
 
   follow(me: number, other: number) {
-    return repo.follow(this.db, me, other);
+    return repo.follow(this.jobs, me, other);
   }
 
   unfollow(me: number, other: number) {
-    return repo.unfollow(this.db, me, other);
+    return repo.unfollow(this.jobs, me, other);
   }
 
   block(me: number, other: number) {
-    return repo.block(this.db, me, other);
+    return repo.block(this.jobs, me, other);
   }
 
   unblock(me: number, other: number) {
@@ -24,11 +28,11 @@ export class GraphService {
   }
 
   accept(me: number, followerId: number) {
-    return repo.acceptRequest(this.db, me, followerId);
+    return repo.acceptRequest(this.jobs, me, followerId);
   }
 
   reject(me: number, followerId: number) {
-    return repo.rejectRequest(this.db, me, followerId);
+    return repo.rejectRequest(this.jobs, me, followerId);
   }
 
   requests(me: number, after: number, limit: number) {

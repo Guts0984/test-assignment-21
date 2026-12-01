@@ -10,6 +10,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CommentsModule } from './modules/comments/comments.module';
 import { FeedModule } from './modules/feed/feed.module';
 import { LikesModule } from './modules/likes/likes.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PostsModule } from './modules/posts/posts.module';
 import { SearchModule } from './modules/search/search.module';
 import { GraphModule } from './modules/graph/graph.module';
@@ -31,6 +32,7 @@ export class AppModule {
         FeedModule,
         LikesModule,
         CommentsModule,
+        NotificationsModule,
         SearchModule,
       ],
       providers: [

@@ -1,13 +1,13 @@
-import type { Db } from '@app/db';
 import { Inject, Injectable } from '@nestjs/common';
-import { DB } from '../../infra/tokens';
+import type { Jobs } from '../../infra/jobs';
+import { JOBS } from '../../infra/tokens';
 import { setLike } from './repo/likes.repo';
 
 @Injectable()
 export class LikesService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@Inject(JOBS) private readonly jobs: Jobs) {}
 
   set(viewer: number, postId: string, liked: boolean) {
-    return setLike(this.db, viewer, postId, liked);
+    return setLike(this.jobs, viewer, postId, liked);
   }
 }

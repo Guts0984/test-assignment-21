@@ -75,6 +75,7 @@ model follows {
 
   @@id([follower_id, followee_id])
   @@index([followee_id, follower_id], map: "follows_followee")
+  @@index([followee_id, created_at(sort: Desc)], map: "follows_followee_recent")
 }
 
 model likes {

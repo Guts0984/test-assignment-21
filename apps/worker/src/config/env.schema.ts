@@ -1,14 +1,28 @@
 import { z } from 'zod';
 
+const int = (fallback: number, min = 1) => z.coerce.number().int().min(min).default(fallback);
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error']).default('info'),
   DATABASE_URL: z.url(),
+  DB_POOL_MAX: int(10),
   REDIS_URL: z.url().default('redis://redis:6379'),
+  REDIS_COMMAND_TIMEOUT_MS: int(50),
+  REDIS_KEY_PREFIX: z.string().min(1).default('feed'),
   MINIO_ENDPOINT: z.url().default('http://minio:9000'),
   MINIO_BUCKET: z.string().min(3).default('feed'),
   MINIO_ROOT_USER: z.string().min(3),
   MINIO_ROOT_PASSWORD: z.string().min(8),
+  /** How often the reconciler looks for work the queue has not delivered. */
+  OUTBOX_POLL_MS: int(500),
+  /** An open job nobody claimed for this long is announced again. */
+  OUTBOX_REDISPATCH_MS: int(3000),
+  /** A running job silent for this long is taken over: its worker is presumed dead. */
+  OUTBOX_LEASE_SEC: int(10),
+  OUTBOX_MAX_ATTEMPTS: int(10),
+  FANOUT_CHUNK: int(5000),
+  FANOUT_CONCURRENCY: int(4),
 });
 
 export type Env = Readonly<z.infer<typeof envSchema>>;
