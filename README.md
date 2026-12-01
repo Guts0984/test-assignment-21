@@ -12,8 +12,22 @@ Requirements: Linux, Docker with Compose v2, Node.js 24, pnpm 12.
 cp .env.example .env
 pnpm install
 pnpm infra:up      # postgres, redis, minio
+pnpm build:libs
+pnpm db:migrate
+pnpm db:seed       # demo data, safe to repeat
 pnpm typecheck
 pnpm lint
 pnpm test
 pnpm build
 ```
+
+## Demo logins
+
+Password for every account: the `SEED_PASSWORD` value in `.env` (`demo-password-123` in `.env.example`).
+
+| Email | Nick | Notes |
+| --- | --- | --- |
+| user01@example.com | anna | follows the most people |
+| user02@example.com | boris | has blocked `vera` |
+| user07@example.com | zhanna | private account |
+| user03@example.com … user50@example.com | see seed | every 7th account is private |

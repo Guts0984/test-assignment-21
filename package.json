@@ -13,7 +13,9 @@
     "format": "prettier --write .",
     "test": "pnpm build:libs && pnpm -r run test",
     "infra:up": "docker compose up -d --wait postgres redis minio",
-    "infra:down": "docker compose down"
+    "infra:down": "docker compose down",
+    "db:migrate": "node --env-file=.env scripts/run-db.mjs migrate",
+    "db:seed": "node --env-file=.env scripts/run-db.mjs seed"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

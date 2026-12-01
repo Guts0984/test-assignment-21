@@ -423,7 +423,7 @@ O-blocks are hypotheses: the order follows what the baseline shows; a no-gain on
 - [x] Plan approved
 - [x] Remote available
 - [x] B1 scaffold + CI
-- [ ] B2 database
+- [x] B2 database
 - [ ] B3 api core I
 - [ ] B4 api core II
 - [ ] B5 outbox, fan-out, notifications

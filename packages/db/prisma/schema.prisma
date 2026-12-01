@@ -1,0 +1,220 @@
+// Mirrors prisma/migrations. The SQL migrations are the authority: they also hold the
+// constraints, partial indexes and functions that Prisma cannot express.
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model blocks {
+  blocker_id                     Int
+  blocked_id                     Int
+  created_at                     DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  users_blocks_blocked_idTousers users    @relation("blocks_blocked_idTousers", fields: [blocked_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_blocks_blocker_idTousers users    @relation("blocks_blocker_idTousers", fields: [blocker_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([blocker_id, blocked_id])
+  @@index([blocked_id, blocker_id], map: "blocks_blocked")
+}
+
+model comments {
+  id         BigInt   @id @default(autoincrement())
+  post_id    BigInt
+  author_id  Int
+  text       String
+  created_at DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  users      users    @relation(fields: [author_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  posts      posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([author_id, id], map: "comments_author")
+  @@index([post_id, id(sort: Desc)], map: "comments_post")
+}
+
+model exports {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    Int
+  status     String    @default("pending")
+  object_key String?
+  size_bytes BigInt?
+  created_at DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  expires_at DateTime? @db.Timestamptz(6)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id, created_at(sort: Desc)], map: "exports_user")
+}
+
+model feed_entries {
+  user_id   Int
+  post_id   BigInt
+  author_id Int
+
+  @@id([user_id, post_id])
+}
+
+model follow_requests {
+  follower_id                              Int
+  followee_id                              Int
+  created_at                               DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  users_follow_requests_followee_idTousers users    @relation("follow_requests_followee_idTousers", fields: [followee_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_follow_requests_follower_idTousers users    @relation("follow_requests_follower_idTousers", fields: [follower_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([follower_id, followee_id])
+  @@index([followee_id, created_at(sort: Desc), follower_id], map: "follow_requests_followee")
+}
+
+model follows {
+  follower_id                      Int
+  followee_id                      Int
+  created_at                       DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  users_follows_followee_idTousers users    @relation("follows_followee_idTousers", fields: [followee_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_follows_follower_idTousers users    @relation("follows_follower_idTousers", fields: [follower_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([follower_id, followee_id])
+  @@index([followee_id, follower_id], map: "follows_followee")
+}
+
+model likes {
+  post_id    BigInt
+  user_id    Int
+  created_at DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  posts      posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([post_id, user_id])
+  @@index([post_id, created_at(sort: Desc), user_id], map: "likes_post_recent")
+  @@index([user_id, post_id], map: "likes_user")
+}
+
+model notification_groups {
+  id            BigInt    @id @default(autoincrement())
+  recipient_id  Int
+  type          String
+  group_key     String
+  post_id       BigInt?
+  last_event_at DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  read_at       DateTime? @db.Timestamptz(6)
+  posts         posts?    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users         users     @relation(fields: [recipient_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([recipient_id, type, group_key], map: "notification_groups_key")
+  @@index([recipient_id, last_event_at(sort: Desc), id(sort: Desc)], map: "notification_groups_list")
+}
+
+model notify_state {
+  user_id      Int       @id
+  dirty_at     DateTime? @db.Timestamptz(6)
+  last_emit_at DateTime? @db.Timestamptz(6)
+  users        users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model outbox {
+  id            BigInt    @id @default(autoincrement())
+  kind          String
+  dedupe_key    String    @unique(map: "outbox_dedupe")
+  payload       Json
+  attempts      Int       @default(0)
+  available_at  DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  dispatched_at DateTime? @db.Timestamptz(6)
+  lease_until   DateTime? @db.Timestamptz(6)
+  done_at       DateTime? @db.Timestamptz(6)
+  failed_at     DateTime? @db.Timestamptz(6)
+  last_error    String?
+}
+
+model photos {
+  id                                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id                            Int
+  purpose                             String
+  status                              String   @default("processing")
+  error_code                          String?
+  post_id                             BigInt?
+  position                            Int?     @db.SmallInt
+  original_key                        String
+  width                               Int?
+  height                              Int?
+  created_at                          DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  users_photos_owner_idTousers        users    @relation("photos_owner_idTousers", fields: [owner_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  posts                               posts?   @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_users_avatar_photo_idTophotos users[]  @relation("users_avatar_photo_idTophotos")
+
+  @@unique([post_id, position], map: "photos_post_position")
+  @@index([owner_id, id], map: "photos_owner")
+}
+
+model post_counters {
+  post_id       BigInt @id
+  like_count    Int    @default(0)
+  comment_count Int    @default(0)
+  posts         posts  @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model posts {
+  id                  BigInt                @id @default(dbgenerated("next_post_id()"))
+  author_id           Int
+  text                String                @default("")
+  published_at        DateTime              @default(dbgenerated("to_timestamp((((((id >> 22) + '1577836800000'::bigint))::numeric / 1000.0))::double precision)")) @db.Timestamptz(6)
+  fanout              String                @default("pending")
+  deleted_at          DateTime?             @db.Timestamptz(6)
+  comments            comments[]
+  likes               likes[]
+  notification_groups notification_groups[]
+  photos              photos[]
+  post_counters       post_counters?
+  users               users                 @relation(fields: [author_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model refresh_tokens {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  family_id  String    @db.Uuid
+  user_id    Int
+  token_hash Bytes     @unique(map: "refresh_tokens_hash")
+  expires_at DateTime  @db.Timestamptz(6)
+  used_at    DateTime? @db.Timestamptz(6)
+  revoked_at DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([family_id], map: "refresh_tokens_family")
+  @@index([user_id], map: "refresh_tokens_user")
+}
+
+model user_counters {
+  user_id         Int   @id
+  follower_count  Int   @default(0)
+  following_count Int   @default(0)
+  users           users @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model users {
+  id                                                 Int                   @id @default(autoincrement())
+  email                                              String                @unique
+  password_hash                                      String
+  username                                           String                @unique
+  name                                               String
+  bio                                                String                @default("")
+  avatar_photo_id                                    String?               @db.Uuid
+  is_private                                         Boolean               @default(false)
+  created_at                                         DateTime              @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  blocks_blocks_blocked_idTousers                    blocks[]              @relation("blocks_blocked_idTousers")
+  blocks_blocks_blocker_idTousers                    blocks[]              @relation("blocks_blocker_idTousers")
+  comments                                           comments[]
+  exports                                            exports[]
+  follow_requests_follow_requests_followee_idTousers follow_requests[]     @relation("follow_requests_followee_idTousers")
+  follow_requests_follow_requests_follower_idTousers follow_requests[]     @relation("follow_requests_follower_idTousers")
+  follows_follows_followee_idTousers                 follows[]             @relation("follows_followee_idTousers")
+  follows_follows_follower_idTousers                 follows[]             @relation("follows_follower_idTousers")
+  likes                                              likes[]
+  notification_groups                                notification_groups[]
+  notify_state                                       notify_state?
+  photos_photos_owner_idTousers                      photos[]              @relation("photos_owner_idTousers")
+  posts                                              posts[]
+  refresh_tokens                                     refresh_tokens[]
+  user_counters                                      user_counters?
+  photos_users_avatar_photo_idTophotos               photos?               @relation("users_avatar_photo_idTophotos", fields: [avatar_photo_id], references: [id], onUpdate: NoAction, map: "users_avatar_fk")
+
+  @@index([username(ops: raw("gin_trgm_ops"))], map: "users_username_trgm", type: Gin)
+}
