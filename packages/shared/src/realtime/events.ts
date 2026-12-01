@@ -11,12 +11,6 @@ export const REALTIME_EVENTS = {
   /** Posts of this author may no longer be visible: check the ones on screen. */
   'feed.stale': z.strictObject({ authorId: userId }),
   'post.removed': z.strictObject({ postId: z.string() }),
-  /** The receiver's own like, for their other tabs. */
-  'like.changed': z.strictObject({
-    postId: z.string(),
-    liked: z.boolean(),
-    likeCount: z.number().int().nonnegative(),
-  }),
   'notifications.changed': z.strictObject({}),
   'photo.updated': z.strictObject({
     photoId: z.string(),

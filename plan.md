@@ -426,6 +426,7 @@ Revised during B10 (agreed with the submitter): the fixed list O1–O10 is dropp
 - [x] B10 bench + baseline
 - [x] O1 feed query (P1, P2)
 - [x] O2 batched likes, coalesced notification jobs (P4, P5)
+- [x] O3 per-request cost (P4)
 - [ ] O: further optimization commits (listed here as they land)
 - [ ] Z README + acceptance
 

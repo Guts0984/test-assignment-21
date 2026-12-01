@@ -15,13 +15,13 @@ export class AuthGuard implements CanActivate {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  async canActivate(context: ExecutionContext): Promise<boolean> {
+  canActivate(context: ExecutionContext): boolean {
     const targets = [context.getHandler(), context.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(PUBLIC_ROUTE, targets)) return true;
     const request = context.switchToHttp().getRequest<AuthedRequest>();
     const cookies = request.cookies as Readonly<Record<string, string | undefined>>;
     const token = cookies[ACCESS_COOKIE];
-    const session = token ? await verifyAccessToken(this.env.JWT_ACCESS_SECRET, token) : undefined;
+    const session = token ? verifyAccessToken(this.env.JWT_ACCESS_SECRET, token) : undefined;
     if (!session) throw fail('UNAUTHENTICATED', 'Authentication required');
     request.session = session;
     return true;

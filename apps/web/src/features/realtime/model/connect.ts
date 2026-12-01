@@ -1,7 +1,6 @@
 import { SOCKET_PATH } from '@app/shared/limits';
 import type { QueryClient } from '@tanstack/react-query';
-import { feedKey, removeEverywhere, updatePost, type Pages } from '@/entities/post';
-import { likeMutationKey } from '@/features/like-post/@x/realtime';
+import { feedKey, removeEverywhere, type Pages } from '@/entities/post';
 import { refreshSession } from '@/shared/api';
 import { realtimeStatus } from './status';
 import { syncPostState } from './sync-state';
@@ -64,14 +63,6 @@ export const connectRealtime = async (client: QueryClient): Promise<() => void> 
     removeEverywhere(client, new Set([postId]));
     invalidate(client, newPostsKey);
   });
-  socket.on(
-    'like.changed',
-    ({ postId, liked, likeCount }: { postId: string; liked: boolean; likeCount: number }) => {
-      // While this tab's own taps are on their way, this describes an earlier one.
-      if (client.isMutating({ mutationKey: likeMutationKey(postId) }) > 0) return;
-      updatePost(client, postId, (post) => ({ ...post, likedByMe: liked, likeCount }));
-    },
-  );
   socket.on('notifications.changed', () => {
     invalidate(client, ['notifications']);
   });

@@ -17,6 +17,8 @@ export const createRedis = (options: RedisOptions) => {
     keyPrefix: `${options.keyPrefix}:`,
     enableOfflineQueue: false,
     maxRetriesPerRequest: 0,
+    // Commands of one event-loop turn share a round trip.
+    enableAutoPipelining: true,
     retryStrategy: (times) => Math.min(times * 50, 500),
   });
   // BullMQ manages its own key names and rejects ioredis' keyPrefix, so it gets a sibling.

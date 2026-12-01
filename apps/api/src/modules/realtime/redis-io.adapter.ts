@@ -46,6 +46,7 @@ export class RedisIoAdapter extends IoAdapter {
     const connect = () => {
       const redis = new Redis(this.env.REDIS_URL, {
         maxRetriesPerRequest: null,
+        enableAutoPipelining: true,
         retryStrategy: (times) => Math.min(times * 50, 500),
       });
       this.connections.push(redis);

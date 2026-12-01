@@ -36,19 +36,6 @@ describe('realtime hints', () => {
     socket.socket.close();
   });
 
-  it('tells other tabs about a like, with the state', async () => {
-    const [me, author] = await actors(app, 2);
-    const id = await publish(author!);
-    const tab = await listen(app, me!);
-    await me!.put(`/api/posts/${id}/like`);
-    expect((await tab.next('like.changed')).payload).toEqual({
-      postId: id,
-      liked: true,
-      likeCount: 1,
-    });
-    tab.socket.close();
-  });
-
   it('notifications: at most one message per second per person, and the last change arrives', async () => {
     const [author, ...fans] = await actors(app, 21);
     const id = await publish(author!);

@@ -36,17 +36,16 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnMo
   afterInit(server: Server) {
     server.use((socket, next) => {
       const token = readCookie(socket.handshake.headers.cookie, ACCESS_COOKIE);
-      void verifyAccessToken(this.env.JWT_ACCESS_SECRET, token ?? '').then((session) => {
-        if (!session) {
-          next(new Error('UNAUTHENTICATED'));
-          return;
-        }
-        Object.assign(socket.data as object, {
-          userId: session.userId,
-          expiresAtMs: session.expiresAtMs,
-        } satisfies SessionData);
-        next();
-      });
+      const session = verifyAccessToken(this.env.JWT_ACCESS_SECRET, token ?? '');
+      if (!session) {
+        next(new Error('UNAUTHENTICATED'));
+        return;
+      }
+      Object.assign(socket.data as object, {
+        userId: session.userId,
+        expiresAtMs: session.expiresAtMs,
+      } satisfies SessionData);
+      next();
     });
     this.degraded = this.redis.client.status !== 'ready';
     this.watch = setInterval(() => {

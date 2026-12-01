@@ -1,5 +1,5 @@
 import { SignJWT, UnsecuredJWT } from 'jose';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { signAccessToken, verifyAccessToken } from './tokens';
 
 const secret = 's'.repeat(32);
@@ -10,7 +10,7 @@ const later = () => Math.floor(Date.now() / 1000) + 60;
 describe('access token', () => {
   it('round-trips', async () => {
     const token = await signAccessToken(secret, 60, session);
-    expect(await verifyAccessToken(secret, token)).toMatchObject(session);
+    expect(verifyAccessToken(secret, token)).toMatchObject(session);
   });
 
   it.each([
@@ -41,8 +41,31 @@ describe('access token', () => {
           .sign(key),
     ],
     ['garbage', () => Promise.resolve('a.b.c')],
+    [
+      'with an extra header field',
+      () =>
+        new SignJWT({ sid: 'f' })
+          .setProtectedHeader({ alg: 'HS256', kid: '../../x' })
+          .setSubject('7')
+          .setExpirationTime(later())
+          .sign(key),
+    ],
+    ['with a fourth part', async () => `${await signAccessToken(secret, 60, session)}.x`],
+    [
+      'with the signature cut',
+      async () => (await signAccessToken(secret, 60, session)).slice(0, -2),
+    ],
   ])('is refused when %s', async (_, make) => {
-    expect(await verifyAccessToken(secret, await make())).toBeUndefined();
+    expect(verifyAccessToken(secret, await make())).toBeUndefined();
+  });
+
+  it('stays refused after expiry, and for another key, once remembered', async () => {
+    const token = await signAccessToken(secret, 1, session);
+    expect(verifyAccessToken(secret, token)).toMatchObject(session);
+    expect(verifyAccessToken('x'.repeat(32), token)).toBeUndefined();
+    vi.setSystemTime(Date.now() + 2_000);
+    expect(verifyAccessToken(secret, token)).toBeUndefined();
+    vi.useRealTimers();
   });
 
   it('is refused when the payload is edited', async () => {
@@ -50,6 +73,6 @@ describe('access token', () => {
     const forged = Buffer.from(JSON.stringify({ sub: '1', sid: 'f', exp: later() })).toString(
       'base64url',
     );
-    expect(await verifyAccessToken(secret, `${head}.${forged}.${signature}`)).toBeUndefined();
+    expect(verifyAccessToken(secret, `${head}.${forged}.${signature}`)).toBeUndefined();
   });
 });

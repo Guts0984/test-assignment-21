@@ -182,6 +182,36 @@ figures are somewhat pessimistic.
 | 5 | smallest gap between messages ms | 997.5 | 1002.7 |
 | 5 | jobs finished after last like ms | 30602.8 | 1511.7 |
 
+### O3 — Work done for every request (process 4)
+
+- **Bottleneck:** CPU of the three API processes.
+- **How it was found:** `docker stats` during 3,000 likes per second showed the API processes
+  using the stack's 4 CPUs; a CPU profile of one copy showed about a quarter of its time in token
+  verification through the asynchronous Web Crypto API, then response header writing, socket
+  publishing and Redis commands.
+- **Change:** the access token is verified with the synchronous HMAC of `node:crypto` (same checks:
+  one algorithm, no other header fields) and the result remembered until it expires; Redis
+  commands of one event-loop turn share a round trip; API answers carry only the security headers
+  that matter for data, and no ETag; a like no longer sends a socket message to the person's other
+  tabs.
+- **Cost:** our own 30 lines of token verification instead of a library call. Up to 20,000
+  verified tokens held in memory per process. Another open tab shows a like with its next state
+  check, up to 1.5 s later, instead of at once.
+- **Still over budget** if the table says FAIL for process 4: see the closing note of the journal.
+
+<!-- journal: before=o2-likes after=o3-requests processes=4,5 -->
+
+| # | Figure | Before | After |
+| --- | --- | --- | --- |
+| 4 | p50 / p95 ms, result | 5395.8 / 6154.6 / FAIL | 18.6 / 110.3 / FAIL |
+| 4 | kill -9 of an api copy p95 ms | 6821.6 | 530.1 |
+| 4 | steady failed | 62375 | 0 |
+| 4 | counter exact after ms | 23985.4 | 40.1 |
+| 5 | p50 / p95 ms, result | 13.9 / 16.7 / PASS | 13.5 / 21.2 / PASS |
+| 5 | people in the group | 10000 | 10000 |
+| 5 | smallest gap between messages ms | 1002.7 | 1003.3 |
+| 5 | jobs finished after last like ms | 1511.7 | 1507.4 |
+
 ## Demo logins
 
 Password for every account: the `SEED_PASSWORD` value in `.env` (`demo-password-123` in `.env.example`).
