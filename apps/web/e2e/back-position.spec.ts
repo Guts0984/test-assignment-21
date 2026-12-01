@@ -25,14 +25,14 @@ test('deep scroll, open a post, go back: the same place, with no request', async
   context,
   baseURL,
 }) => {
-  const reader = await newPerson(baseURL!, 'Читатель');
+  const reader = await newPerson(baseURL!, 'Reader');
   const authors = await Promise.all(
-    Array.from({ length: AUTHORS }, (_, i) => newPerson(baseURL!, `Автор ${i}`)),
+    Array.from({ length: AUTHORS }, (_, i) => newPerson(baseURL!, `Author ${i}`)),
   );
   for (const author of authors) await reader.follow(author);
   for (let n = 0; n < POSTS_EACH; n += 1) {
     for (const [i, author] of authors.entries()) {
-      await author.publish(`Пост ${n * AUTHORS + i + 1}. ${'Длинная строка. '.repeat(i * 4)}`);
+      await author.publish(`Post ${n * AUTHORS + i + 1}. ${'A long line. '.repeat(i * 4)}`);
     }
   }
   await reader.signIn(context);
@@ -41,7 +41,7 @@ test('deep scroll, open a post, go back: the same place, with no request', async
   // Scroll until a post from the third page is on screen.
   await expect(async () => {
     await page.mouse.wheel(0, 700);
-    await expect(page.getByText(/^Пост 5\. /)).toBeInViewport({ timeout: 100 });
+    await expect(page.getByText(/^Post 5\. /)).toBeInViewport({ timeout: 100 });
   }).toPass({ timeout: 30_000, intervals: [100] });
   await expect.poll(async () => (await place(page)).id).toBeDefined();
   const before = await place(page);

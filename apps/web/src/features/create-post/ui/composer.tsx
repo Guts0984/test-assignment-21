@@ -30,7 +30,7 @@ export const Composer = () => {
     setPhotoError(undefined);
     const chosen = [...(files ?? [])];
     if (chosen.length + photos.length > POST_PHOTOS_MAX) {
-      setPhotoError(`Не больше ${POST_PHOTOS_MAX} фото`);
+      setPhotoError(`No more than ${POST_PHOTOS_MAX} photos`);
       return;
     }
     setUploading((n) => n + chosen.length);
@@ -49,7 +49,7 @@ export const Composer = () => {
   const submit = handleSubmit(async ({ text }) => {
     setFailure(undefined);
     if (!text.trim() && photos.length === 0) {
-      setError('text', { message: 'Напишите что-нибудь или добавьте фото' });
+      setError('text', { message: 'Write something or add a photo' });
       return;
     }
     try {
@@ -72,7 +72,7 @@ export const Composer = () => {
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
       <Field
-        label="Текст"
+        label="Text"
         multiline
         maxLength={POST_TEXT_MAX}
         error={formState.errors.text?.message}
@@ -80,7 +80,7 @@ export const Composer = () => {
       />
       <div className="flex flex-col gap-2">
         <label className="text-sm font-medium" htmlFor="photos">
-          Фото (до {POST_PHOTOS_MAX}, не больше 10 МБ каждое)
+          Photos (up to {POST_PHOTOS_MAX}, 10 MB each at most)
         </label>
         <input
           id="photos"
@@ -119,7 +119,7 @@ export const Composer = () => {
         </p>
       )}
       <Button type="submit" data-testid="publish" disabled={waiting || formState.isSubmitting}>
-        {waiting ? 'Обрабатываем фото…' : 'Опубликовать'}
+        {waiting ? 'Processing photos…' : 'Publish'}
       </Button>
     </form>
   );

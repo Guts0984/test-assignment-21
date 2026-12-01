@@ -11,7 +11,7 @@ export const SettingsPage = () => {
   const me = useMe().data;
   return (
     <div className="flex flex-col gap-8 py-4">
-      <h1 className="text-2xl font-bold">Настройки</h1>
+      <h1 className="text-2xl font-bold">Settings</h1>
       {me && <ProfileForm me={me} />}
       <FollowRequests />
       <BlockedUsers />

@@ -15,7 +15,7 @@ export const FeedPage = ({ initial }: { readonly initial: PostPage | undefined }
   const open = /^\/p\/(\d+)$/.exec(usePath())?.[1];
   return (
     <>
-      <h1 className="sr-only">Лента</h1>
+      <h1 className="sr-only">Feed</h1>
       <Feed initial={initial} render={renderPost} />
       {open && <PostOverlay id={open} />}
     </>

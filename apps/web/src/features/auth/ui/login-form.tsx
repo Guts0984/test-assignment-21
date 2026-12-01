@@ -38,7 +38,7 @@ export const LoginForm = () => {
         {...register('email')}
       />
       <Field
-        label="Пароль"
+        label="Password"
         type="password"
         autoComplete="current-password"
         error={formState.errors.password?.message}
@@ -50,7 +50,7 @@ export const LoginForm = () => {
         </p>
       )}
       <Button type="submit" disabled={formState.isSubmitting}>
-        Войти
+        Log in
       </Button>
     </form>
   );

@@ -1,8 +1,5 @@
-import { formatNumber, plural } from '@/shared/lib';
+import { countOf, formatNumber } from '@/shared/lib';
 
-/** «1 новый пост», «2 новых поста», «5 новых постов», «50+ новых постов». */
-export const newPostsLabel = (count: number, more: boolean): string => {
-  if (more) return `${formatNumber(count)}+ новых постов`;
-  const adjective = plural(count, ['новый', 'новых', 'новых']);
-  return `${formatNumber(count)} ${adjective} ${plural(count, ['пост', 'поста', 'постов'])}`;
-};
+/** "1 new post", "5 new posts", "50+ new posts". */
+export const newPostsLabel = (count: number, more: boolean): string =>
+  more ? `${formatNumber(count)}+ new posts` : countOf(count, ['new post', 'new posts']);

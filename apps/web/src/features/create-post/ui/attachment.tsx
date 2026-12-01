@@ -20,11 +20,11 @@ export const Attachment = ({ id, onReady, onRemove }: Props) => {
         {status === 'ready' ? (
           <img src={`/api/media/photos/${id}/360`} alt="" className="h-full w-full object-cover" />
         ) : (
-          <span>{status === 'failed' ? 'Не получилось' : 'Обработка…'}</span>
+          <span>{status === 'failed' ? 'Failed' : 'Processing…'}</span>
         )}
       </div>
       <button type="button" onClick={onRemove} className="min-h-8 text-xs underline">
-        Убрать
+        Remove
       </button>
     </li>
   );

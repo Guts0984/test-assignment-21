@@ -24,19 +24,19 @@ test('an uploaded photo appears in the feed in the size of the screen', async ({
   browser,
   baseURL,
 }) => {
-  const me = await newPerson(baseURL!, 'Фотограф');
+  const me = await newPerson(baseURL!, 'Photographer');
   await me.signIn(context);
   await page.goto('/compose');
   await page.getByTestId('photo-input').setInputFiles(PHOTO);
   await expect(page.getByTestId('attachment')).toHaveAttribute('data-status', 'ready', {
     timeout: 30_000,
   });
-  await page.getByLabel('Текст').fill('Мой снимок');
+  await page.getByLabel('Text').fill('My snapshot');
   await expectNoSidewaysScroll(page);
   await page.getByTestId('publish').click();
 
   await expect(page).toHaveURL('/');
-  const phone = await loaded(page, 'Мой снимок');
+  const phone = await loaded(page, 'My snapshot');
   // 343 CSS pixels at density 1 need the 360 px file, not a bigger one.
   expect(phone.shownWidth).toBeLessThanOrEqual(360);
   expect(phone.path).toMatch(/^\/api\/media\/photos\/[0-9a-f-]{36}\/360$/);
@@ -52,7 +52,7 @@ test('an uploaded photo appears in the feed in the size of the screen', async ({
   await me.signIn(dense);
   const sharp = await dense.newPage();
   await openFeed(sharp);
-  expect((await loaded(sharp, 'Мой снимок')).path).toMatch(/\/1280$/);
+  expect((await loaded(sharp, 'My snapshot')).path).toMatch(/\/1280$/);
   await dense.close();
   await expectNoSidewaysScroll(page);
   await me.dispose();

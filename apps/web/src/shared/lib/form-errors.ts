@@ -2,32 +2,32 @@ import type { ApiError } from '../api/error';
 
 /** What a person reads under each field. The API's own messages are for developers. */
 const FIELD_TEXT: Readonly<Record<string, string>> = {
-  email: 'Введите корректный email',
-  password: 'Пароль — от 8 до 128 символов',
-  username: 'Ник: 3–30 латинских букв, цифр или _',
-  name: 'Имя — от 1 до 60 символов',
-  bio: 'Не больше 300 символов',
-  text: 'Напишите текст допустимой длины',
-  photoIds: 'Загрузите фото заново',
-  avatarPhotoId: 'Загрузите фото заново',
+  email: 'Enter a valid email',
+  password: 'Password: 8 to 128 characters',
+  username: 'Username: 3 to 30 letters, digits or _',
+  name: 'Name: 1 to 60 characters',
+  bio: 'No more than 300 characters',
+  text: 'Write a text of an allowed length',
+  photoIds: 'Upload the photo again',
+  avatarPhotoId: 'Upload the photo again',
 };
 
 const CODE_TEXT: Readonly<Record<string, string>> = {
-  VALIDATION_FAILED: 'Проверьте заполнение формы',
-  UNAUTHENTICATED: 'Неверный email или пароль',
-  FORBIDDEN: 'Действие запрещено',
-  NOT_FOUND: 'Не найдено',
-  CONFLICT: 'Конфликт данных, попробуйте ещё раз',
-  PAYLOAD_TOO_LARGE: 'Файл больше 10 МБ',
-  UNSUPPORTED_MEDIA_TYPE: 'Подходят только фото JPEG, PNG и HEIC',
-  RATE_LIMITED: 'Слишком много запросов. Подождите минуту',
-  MALFORMED_REQUEST: 'Не удалось отправить запрос',
-  SERVICE_UNAVAILABLE: 'Сервис временно недоступен',
+  VALIDATION_FAILED: 'Check the form',
+  UNAUTHENTICATED: 'Wrong email or password',
+  FORBIDDEN: 'This action is not allowed',
+  NOT_FOUND: 'Not found',
+  CONFLICT: 'Something changed meanwhile, try again',
+  PAYLOAD_TOO_LARGE: 'The file is over 10 MB',
+  UNSUPPORTED_MEDIA_TYPE: 'Only JPEG, PNG and HEIC photos are accepted',
+  RATE_LIMITED: 'Too many requests. Wait a minute',
+  MALFORMED_REQUEST: 'The request could not be sent',
+  SERVICE_UNAVAILABLE: 'The service is temporarily unavailable',
 };
 
-export const fieldText = (field: string): string => FIELD_TEXT[field] ?? 'Недопустимое значение';
+export const fieldText = (field: string): string => FIELD_TEXT[field] ?? 'Invalid value';
 
-export const errorText = (code: string): string => CODE_TEXT[code] ?? 'Что-то пошло не так';
+export const errorText = (code: string): string => CODE_TEXT[code] ?? 'Something went wrong';
 
 export type FormProblem = {
   /** Messages to put at their fields. */
@@ -46,7 +46,9 @@ export const toFormProblem = (
     .map((field) => ({
       field,
       message:
-        error.code === 'CONFLICT' && field === 'username' ? 'Этот ник уже занят' : fieldText(field),
+        error.code === 'CONFLICT' && field === 'username'
+          ? 'This username is taken'
+          : fieldText(field),
     }));
   return { fields, form: fields.length > 0 ? undefined : errorText(error.code) };
 };

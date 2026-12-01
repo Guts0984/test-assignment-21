@@ -19,7 +19,7 @@ beforeAll(async () => {
   const identity = {
     email: `${nick}@example.com`,
     username: nick,
-    name: `Фёдор ${surname}`,
+    name: `Theodore ${surname}`,
     password: 'password-123',
   };
   const http = client({ port: app.port });
@@ -50,8 +50,8 @@ describe('people search', () => {
     expect(await finds(nick.slice(0, 5))).toBe(true);
     expect(await finds(`@${nick.toUpperCase()}`)).toBe(true);
     expect(await finds(surname.slice(0, 5))).toBe(true);
-    expect(await finds(`федор ${surname.slice(0, 4)}`)).toBe(true);
-    expect(await finds(`Фёдор ${surname}`)).toBe(true);
+    expect(await finds(`theodore ${surname.slice(0, 4)}`)).toBe(true);
+    expect(await finds(`THEODORE  ${surname}`)).toBe(true);
   });
 
   it('one-letter typo, in the full word and in a prefix', async () => {

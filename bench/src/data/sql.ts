@@ -10,35 +10,35 @@ const POST_ID = (secondsAgo: string, sequence: string) =>
      - (${secondsAgo})::bigint * 1000) << 22) | (${sequence}))`;
 
 const SYLLABLES = [
-  ['ba', 'ба'],
-  ['de', 'де'],
-  ['fi', 'фи'],
-  ['go', 'го'],
-  ['ku', 'ку'],
-  ['la', 'ла'],
-  ['me', 'ме'],
-  ['ni', 'ни'],
-  ['po', 'по'],
-  ['ru', 'ру'],
-  ['sa', 'са'],
-  ['te', 'те'],
-  ['vi', 'ви'],
-  ['zo', 'зо'],
-  ['hu', 'ху'],
-  ['cha', 'ча'],
+  'ba',
+  'de',
+  'fi',
+  'go',
+  'ku',
+  'la',
+  'me',
+  'ni',
+  'po',
+  'ru',
+  'sa',
+  'te',
+  'vi',
+  'zo',
+  'hu',
+  'cha',
 ] as const;
-const array = (which: 0 | 1) => `ARRAY[${SYLLABLES.map((s) => `'${s[which]}'`).join(',')}]`;
-/** Four syllables spell the id in base 16: a different surname and nick for every user. */
-const word = (which: 0 | 1) =>
-  [4096, 256, 16, 1].map((d) => `(${array(which)})[1 + (i / ${d}) % 16]`).join(' || ');
-const FIRST_NAMES = `ARRAY['Аня','Борис','Вера','Глеб','Даша','Егор','Жанна','Захар','Инна',
-  'Кирилл','Лена','Максим','Нина','Олег','Полина','Роман','София','Тимур','Ульяна','Фёдор']`;
+const ARRAY = `ARRAY[${SYLLABLES.map((s) => `'${s}'`).join(',')}]`;
+/** Four syllables spell a number in base 16: a different word for every number below 65,536. */
+const word = (number: string) =>
+  [4096, 256, 16, 1].map((d) => `(${ARRAY})[1 + (${number} / ${d}) % 16]`).join(' || ');
+const FIRST_NAMES = `ARRAY['Anna','Boris','Vera','Glen','Dasha','Egor','Jane','Zach','Inna',
+  'Kirill','Lena','Max','Nina','Oliver','Polina','Roman','Sofia','Tim','Uliana','Fred']`;
 
 export const USERS = `
 INSERT INTO users (id, email, password_hash, username, name)
 OVERRIDING SYSTEM VALUE
-SELECT i, 'bench' || i || '@example.com', 'x', ${word(0)} || '_' || (i % 10),
-       (${FIRST_NAMES})[1 + i % 20] || ' ' || initcap(${word(1)})
+SELECT i, 'bench' || i || '@example.com', 'x', ${word('i')} || '_' || (i % 10),
+       (${FIRST_NAMES})[1 + i % 20] || ' ' || initcap(${word('(i * 7919 % 65536)')})
 FROM generate_series(1, ${users}) i`;
 
 /** `$1` is the moment the data set describes. Post times are spread over about 23 days. */
@@ -48,14 +48,14 @@ SELECT ${POST_ID(`(${totalPosts} - k) * 20 + 60`, 'k')},
        CASE WHEN n < ${authorPosts}
             THEN ${authors.first} + (n::bigint * 7919 % ${authors.count})::int
             ELSE ${exporter.id} END,
-       'Пост номер ' || n || '. Обычный текст среднего размера про прошедший день и планы.',
+       'Post number ' || n || '. An ordinary text of medium length about the day and the plans.',
        'pushed'
 FROM (SELECT n, (n::bigint * 61 % ${totalPosts})::int AS k
       FROM generate_series(0, ${totalPosts - 1}) n) s`;
 
 export const STAR_POSTS = `
 INSERT INTO posts (id, author_id, text, fanout)
-SELECT ${POST_ID('i * 20000 + 90', `${totalPosts} + i`)}, ${star}, 'Пост звезды ' || i, 'pushed'
+SELECT ${POST_ID('i * 20000 + 90', `${totalPosts} + i`)}, ${star}, 'Star post ' || i, 'pushed'
 FROM generate_series(1, ${starPosts}) i`;
 
 export const FOLLOWS = [
@@ -106,7 +106,7 @@ export const ENGAGEMENT = [
   `INSERT INTO likes (post_id, user_id)
    SELECT id, ${exporter.id} FROM posts ORDER BY id LIMIT ${exporter.likes}`,
   `INSERT INTO comments (post_id, author_id, text)
-   SELECT id, ${exporter.id}, 'Комментарий к посту' FROM posts ORDER BY id DESC LIMIT 2000`,
+   SELECT id, ${exporter.id}, 'A comment on the post' FROM posts ORDER BY id DESC LIMIT 2000`,
   // Photos on every fifth of the 20,000 newest posts of ordinary authors.
   `INSERT INTO photos (owner_id, purpose, status, post_id, position, original_key, width, height)
    SELECT author_id, 'post', 'ready', id, 0, 'bench', 1280, 960

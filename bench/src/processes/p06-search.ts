@@ -9,15 +9,15 @@ import { drained, readerTokens, timing } from './shared';
 
 const RATE = 50;
 const BUDGET_MS = 30;
-const ALPHABET = 'абвгдежзиклмнопрст';
+/** Letters the generated words never contain, so a typo is always a typo. */
+const ALPHABET = 'qwxj';
 
 type Query = { q: string; expect: number | undefined };
 
 /** Replaces, drops or adds one letter past the first. */
 const typo = (word: string, seed: number): string => {
   const at = 1 + (seed % (word.length - 1));
-  const from = /[a-z]/.test(word) ? 'qwxj' : ALPHABET;
-  const letter = from.charAt(seed % from.length);
+  const letter = ALPHABET.charAt(seed % ALPHABET.length);
   const kind = seed % 3;
   if (kind === 0) return word.slice(0, at) + letter + word.slice(at + 1);
   if (kind === 1) return word.slice(0, at) + word.slice(at + 1);

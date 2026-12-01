@@ -36,16 +36,16 @@ export const NotificationsPage = () => {
 
   return (
     <div className="py-4">
-      <h1 className="mb-2 text-2xl font-bold">Уведомления</h1>
+      <h1 className="mb-2 text-2xl font-bold">Notifications</h1>
       {items.map((item) => (
         <NotificationItem key={item.id} item={item} />
       ))}
       {list.data && items.length === 0 && (
-        <p className="py-8 text-center text-neutral-600">Пока ничего нового</p>
+        <p className="py-8 text-center text-neutral-600">Nothing new yet</p>
       )}
       {list.hasNextPage && (
         <Button variant="secondary" onClick={() => void list.fetchNextPage()}>
-          Показать ещё
+          Show more
         </Button>
       )}
     </div>

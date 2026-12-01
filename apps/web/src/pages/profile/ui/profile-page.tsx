@@ -20,23 +20,23 @@ const Header = ({ profile }: { readonly profile: Profile }) => (
         <h1 className="truncate text-xl font-bold">{profile.name}</h1>
         <p className="truncate text-neutral-600">
           @{profile.username}
-          {profile.isPrivate && ' · закрытый'}
-          {profile.followsYou && ' · подписан(а) на вас'}
+          {profile.isPrivate && ' · private'}
+          {profile.followsYou && ' · follows you'}
         </p>
       </div>
     </div>
     {profile.bio && <p className="break-words whitespace-pre-wrap">{profile.bio}</p>}
     <p className="text-sm">
       <span data-testid="follower-count">
-        {countOf(profile.followerCount, ['подписчик', 'подписчика', 'подписчиков'])}
+        {countOf(profile.followerCount, ['follower', 'followers'])}
       </span>
       {' · '}
-      {countOf(profile.followingCount, ['подписка', 'подписки', 'подписок'])}
+      {countOf(profile.followingCount, ['following', 'following'])}
     </p>
     <div className="flex gap-2">
       {profile.isSelf ? (
         <Link href="/settings" className="inline-flex min-h-10 items-center underline">
-          Настройки и мои данные
+          Settings and my data
         </Link>
       ) : (
         <>
@@ -82,7 +82,7 @@ const Posts = ({ profile }: { readonly profile: Profile }) => {
         }}
       />
       {list.data && posts.length === 0 && (
-        <p className="py-8 text-center text-neutral-600">Постов пока нет</p>
+        <p className="py-8 text-center text-neutral-600">No posts yet</p>
       )}
     </>
   );
@@ -96,16 +96,16 @@ export const ProfilePage = ({ username }: { readonly username: string }) => {
     refetchInterval: STATE_POLL_MS,
   });
   if (error instanceof ApiError && error.status < 500) {
-    return <p className="py-10 text-center text-neutral-600">Профиль недоступен</p>;
+    return <p className="py-10 text-center text-neutral-600">This profile is not available</p>;
   }
-  if (!data) return <p className="py-10 text-center text-neutral-600">Загрузка…</p>;
+  if (!data) return <p className="py-10 text-center text-neutral-600">Loading…</p>;
   const closed = data.isPrivate && !data.isSelf && data.followState !== 'following';
   return (
     <>
       <Header profile={data} />
       {closed ? (
         <p data-testid="private-notice" className="py-8 text-center text-neutral-600">
-          Это закрытый аккаунт. Посты видят только одобренные подписчики.
+          This account is private. Only approved followers see its posts.
         </p>
       ) : (
         <Posts profile={data} />

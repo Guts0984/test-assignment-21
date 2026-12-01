@@ -36,7 +36,7 @@ export const PostItem = ({ post, eager = false, onOpen }: Props) => {
             >
               <span aria-hidden>💬 </span>
               {formatNumber(post.commentCount)}
-              <span className="ml-2 text-neutral-600">Открыть</span>
+              <span className="ml-2 text-neutral-600">Open</span>
             </button>
           )}
         </>

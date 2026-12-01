@@ -9,10 +9,10 @@ import { Button, Field } from '@/shared/ui';
 import { schemaResolver } from '../model/schema-resolver';
 
 const FIELDS = [
-  { name: 'name', label: 'Имя', type: 'text', autoComplete: 'name' },
-  { name: 'username', label: 'Ник', type: 'text', autoComplete: 'username' },
+  { name: 'name', label: 'Name', type: 'text', autoComplete: 'name' },
+  { name: 'username', label: 'Username', type: 'text', autoComplete: 'username' },
   { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' },
-  { name: 'password', label: 'Пароль', type: 'password', autoComplete: 'new-password' },
+  { name: 'password', label: 'Password', type: 'password', autoComplete: 'new-password' },
 ] as const;
 
 export const RegisterForm = () => {
@@ -43,7 +43,7 @@ export const RegisterForm = () => {
       window.location.assign('/');
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
-      setFailure('Не удалось войти. Если аккаунт уже есть, войдите со своим паролем.');
+      setFailure('Could not sign in. If you already have an account, log in with its password.');
     }
   });
   return (
@@ -57,7 +57,7 @@ export const RegisterForm = () => {
         </p>
       )}
       <Button type="submit" disabled={formState.isSubmitting}>
-        Зарегистрироваться
+        Sign up
       </Button>
     </form>
   );

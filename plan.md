@@ -22,9 +22,9 @@ Test roots: `U` = colocated `*.spec.ts`; `int/` = `apps/api/test/int/`; `wint/` 
 | S2 | Private account: only approved followers see posts | B3, B4 | `int/visibility.int.spec.ts` "private post: follower yes, stranger no" (matrix over every read path) |
 | S3 | Follow, unfollow, accept requests, block | B3 | `int/graph.int.spec.ts` "follow state machine", "block removes both edges", "concurrent follow+block never leaves an edge" |
 | S4 | Post: text + up to 4 photos; delete own post | B4, B6 | `int/posts.int.spec.ts` "5th photo rejected", "only the author deletes", "foreign photo id rejected" |
-| S5 | Feed of followees, newest first, infinite scroll; pill «N новых постов», feed does not jump | B4, B7 | `int/feed.int.spec.ts` "keyset order"; `e2e/new-posts.spec.ts` |
+| S5 | Feed of followees, newest first, infinite scroll; pill "N new posts", feed does not jump | B4, B7 | `int/feed.int.spec.ts` "keyset order"; `e2e/new-posts.spec.ts` |
 | S6 | Like, unlike, flat comments | B4, B8 | `int/likes.int.spec.ts` "repeat like is a no-op"; `int/comments.int.spec.ts` "create + keyset list, no nesting field accepted" |
-| S7 | Notifications for likes, comments, follows; grouped «Аня и ещё 1 240 человек оценили ваш пост» | B5, B8 | `wint/notifications.int.spec.ts` "groups same-type events"; U `apps/web/src/entities/notification/lib/format.spec.ts` "plural forms and number grouping" |
+| S7 | Notifications for likes, comments, follows; grouped "Anna and 1,240 other people liked your post" | B5, B8 | `wint/notifications.int.spec.ts` "groups same-type events"; U `apps/web/src/entities/notification/lib/format.spec.ts` "plural forms and number grouping" |
 | S8 | People search by name and nick, suggestions while typing | B4, B8 | `int/search.int.spec.ts` "prefix of name and nick", "one-letter typo"; U `features/search-people/model/suggest.spec.ts` "debounces and drops stale answers" |
 | S9 | Download an archive of all own data: posts, photos, comments, likes | B6, B8 | `wint/export.int.spec.ts` "zip holds every own row and photo, nothing foreign" |
 
@@ -136,6 +136,7 @@ Test roots: `U` = colocated `*.spec.ts`; `int/` = `apps/api/test/int/`; `wint/` 
 | V7 | CLAUDE.md allows one extra e2e smoke; prompt says exactly 5 | Exactly 5; smoke is `scripts/smoke.mjs` (HTTP) |
 | V8 | CLAUDE.md: no classes outside Nest constructs | `createZodDto` DTO classes are required by Nest Swagger and count as Nest constructs |
 | V9 | CLAUDE.md: "short-lived signed URL" allowed for private photos. Assignment: gone within 2 s, refused by direct link | No presigned photo URLs reach a browser; every photo request is checked |
+| V11 | Assignment quotes two interface phrases in Russian; CLAUDE.md asks for Russian UI copy | By the submitter's instruction of 2026-12-01 the interface is English, with the same grouping, plural forms and number grouping. Not listed in the README, also by instruction |
 | V10 | CLAUDE.md: "web validates `NEXT_PUBLIC_*` separately" | Web is same-origin, so there are no public variables; the public schema is empty and strict |
 
 ## 3. Assumptions (all go to README → decisions)
@@ -148,7 +149,7 @@ Test roots: `U` = colocated `*.spec.ts`; `int/` = `apps/api/test/int/`; `wint/` 
 | G4 | P4 "likes and unlikes" | 50/50 mix, distinct users, `PUT`/`DELETE` (idempotent, so nginx may retry on a dead copy) |
 | G5 | 1 GB "on disk" | Postgres volume (incl. WAL) + MinIO volume after loading |
 | G6 | Worker memory | Sum of RSS of all processes in the container, sampled every 50 ms, plus `VmHWM`; the larger |
-| G7 | Language | Web copy Russian (assignment quotes it); everything else English |
+| G7 | Language | English everywhere: web UI, demo and bench data, docs. Only the assignment is Russian (see V11) |
 | G8 | Anonymous access | None, except auth and health; every post read needs a login |
 | G9 | Blocked or invisible object | `404 NOT_FOUND`, identical to a missing one |
 | G10 | Private accounts in search | Profile header is findable; posts are not. Blocked pairs do not find each other |

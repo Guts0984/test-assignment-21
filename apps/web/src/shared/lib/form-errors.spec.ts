@@ -4,23 +4,23 @@ import { toFormProblem } from './form-errors';
 const known = ['email', 'username'];
 
 describe('server field errors map to fields', () => {
-  it('puts each at its field, in Russian', () => {
+  it('puts each at its field, in the words of the app', () => {
     const problem = toFormProblem(
       { code: 'VALIDATION_FAILED', fields: [{ path: 'email', message: 'Invalid' }] },
       known,
     );
     expect(problem).toEqual({
-      fields: [{ field: 'email', message: 'Введите корректный email' }],
+      fields: [{ field: 'email', message: 'Enter a valid email' }],
       form: undefined,
     });
   });
 
-  it('says that a nick is taken', () => {
+  it('says that a username is taken', () => {
     const problem = toFormProblem(
       { code: 'CONFLICT', fields: [{ path: 'username', message: 'taken' }] },
       known,
     );
-    expect(problem.fields[0]?.message).toBe('Этот ник уже занят');
+    expect(problem.fields[0]?.message).toBe('This username is taken');
   });
 
   it.each([

@@ -3,22 +3,22 @@ import { card, expectNoSidewaysScroll, openFeed } from './support/page';
 import { newPerson } from './support/person';
 
 const expectHeart = async (page: Page, liked: boolean, count: number) => {
-  const post = card(page, 'Пост для лайков');
+  const post = card(page, 'A post to like');
   await expect(post.getByTestId('like-button')).toHaveAttribute('aria-pressed', String(liked));
   await expect(post.getByTestId('like-count')).toHaveText(String(count));
 };
 
 test('like and unlike in two tabs: counter and heart agree', async ({ page, context, baseURL }) => {
-  const reader = await newPerson(baseURL!, 'Читатель');
-  const author = await newPerson(baseURL!, 'Автор');
-  const other = await newPerson(baseURL!, 'Другой');
+  const reader = await newPerson(baseURL!, 'Reader');
+  const author = await newPerson(baseURL!, 'Author');
+  const other = await newPerson(baseURL!, 'Other');
   await reader.follow(author);
-  const postId = await author.publish('Пост для лайков');
+  const postId = await author.publish('A post to like');
   await reader.signIn(context);
   const second = await context.newPage();
   await openFeed(page);
   await openFeed(second);
-  const heart = (tab: Page) => card(tab, 'Пост для лайков').getByTestId('like-button');
+  const heart = (tab: Page) => card(tab, 'A post to like').getByTestId('like-button');
 
   await page.bringToFront();
   await heart(page).click();

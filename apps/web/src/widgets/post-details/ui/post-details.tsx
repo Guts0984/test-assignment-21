@@ -35,10 +35,8 @@ const Comments = ({ postId, total }: { readonly postId: string; readonly total: 
     placeholderData: (previous) => previous,
   });
   return (
-    <section aria-label="Комментарии" className="flex flex-col gap-3">
-      <h2 className="font-semibold">
-        {countOf(total, ['комментарий', 'комментария', 'комментариев'])}
-      </h2>
+    <section aria-label="Comments" className="flex flex-col gap-3">
+      <h2 className="font-semibold">{countOf(total, ['comment', 'comments'])}</h2>
       <CommentForm postId={postId} />
       <ul>
         {list.data?.pages
@@ -49,7 +47,7 @@ const Comments = ({ postId, total }: { readonly postId: string; readonly total: 
       </ul>
       {list.hasNextPage && (
         <Button variant="secondary" onClick={() => void list.fetchNextPage()}>
-          Показать ещё
+          Show more
         </Button>
       )}
     </section>
@@ -72,7 +70,7 @@ export const PostDetails = ({ id }: { readonly id: string }) => {
   if (!post) {
     return (
       <p data-testid="post-missing" className="py-10 text-center text-neutral-600">
-        {isError || post === null ? 'Пост недоступен' : 'Загрузка…'}
+        {isError || post === null ? 'This post is not available' : 'Loading…'}
       </p>
     );
   }

@@ -1,4 +1,4 @@
-const format = new Intl.DateTimeFormat('ru-RU', {
+const format = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   month: 'short',
   hour: '2-digit',

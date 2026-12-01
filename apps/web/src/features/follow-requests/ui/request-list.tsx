@@ -33,9 +33,9 @@ export const FollowRequests = () => {
   });
   const people = list.data?.pages.flatMap((page) => page.items) ?? [];
   return (
-    <section aria-label="Заявки в подписчики">
-      <h2 className="mb-2 text-lg font-semibold">Заявки в подписчики</h2>
-      {people.length === 0 && <p className="text-neutral-600">Заявок нет</p>}
+    <section aria-label="Follow requests">
+      <h2 className="mb-2 text-lg font-semibold">Follow requests</h2>
+      {people.length === 0 && <p className="text-neutral-600">No requests</p>}
       {people.map((user) => (
         <div key={user.id} data-testid="follow-request">
           <UserRow user={user}>
@@ -44,7 +44,7 @@ export const FollowRequests = () => {
                 decide.mutate({ id: user.id, accept: true });
               }}
             >
-              Принять
+              Accept
             </Button>
             <Button
               variant="secondary"
@@ -52,14 +52,14 @@ export const FollowRequests = () => {
                 decide.mutate({ id: user.id, accept: false });
               }}
             >
-              Отклонить
+              Decline
             </Button>
           </UserRow>
         </div>
       ))}
       {list.hasNextPage && (
         <Button variant="secondary" onClick={() => void list.fetchNextPage()}>
-          Показать ещё
+          Show more
         </Button>
       )}
     </section>

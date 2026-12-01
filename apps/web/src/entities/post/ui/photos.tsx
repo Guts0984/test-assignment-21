@@ -24,7 +24,7 @@ export const Photos = ({
           src={photoUrl(photo.id, 720)}
           srcSet={photoSrcSet(photo.id, photo.width)}
           sizes={PHOTO_SIZES}
-          alt={`Фото ${index + 1} из ${photos.length}`}
+          alt={`Photo ${index + 1} of ${photos.length}`}
           loading={eager && index === 0 ? 'eager' : 'lazy'}
           fetchPriority={eager && index === 0 ? 'high' : 'auto'}
           decoding="async"

@@ -4,9 +4,9 @@ import { searchQuerySchema } from './query';
 const parse = (q: string) => searchQuerySchema.safeParse({ q });
 
 describe('search query', () => {
-  it('folds case, ё, spaces and a leading @', () => {
+  it('folds case, spaces and a leading @', () => {
     expect(parse('  @Anna ').data?.q).toBe('anna');
-    expect(parse('Фёдор   ВОРОБЬЁВ').data?.q).toBe('федор воробьев');
+    expect(parse('Theodore   SPARROW').data?.q).toBe('theodore sparrow');
   });
 
   it.each(['', '   ', '@', 'a\u0000', 'x'.repeat(51)])('refuses %j', (q) => {

@@ -3,7 +3,7 @@ import { SEARCH_LIMIT, TYPO_MIN_LENGTH, type UserSummary } from '@app/shared';
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 
-const FOLDED_NAME = `translate(lower(u.name), 'ё', 'е')`;
+const FOLDED_NAME = `lower(u.name)`;
 
 /**
  * A candidate matches when a word of the name, or the nick, starts with the query; or, for

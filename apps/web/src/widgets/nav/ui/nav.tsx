@@ -21,15 +21,15 @@ const Bar = () => {
   const me = useMe().data;
   const unread = useUnread(me !== undefined);
   const links = [
-    { href: '/', label: 'Лента', icon: '🏠' },
-    { href: '/search', label: 'Поиск', icon: '🔍' },
-    { href: '/compose', label: 'Новый', icon: '➕' },
-    { href: '/notifications', label: 'События', icon: '🔔' },
-    { href: me ? `/u/${me.username}` : '/settings', label: 'Профиль', icon: '👤' },
+    { href: '/', label: 'Feed', icon: '🏠' },
+    { href: '/search', label: 'Search', icon: '🔍' },
+    { href: '/compose', label: 'New', icon: '➕' },
+    { href: '/notifications', label: 'Alerts', icon: '🔔' },
+    { href: me ? `/u/${me.username}` : '/settings', label: 'Profile', icon: '👤' },
   ];
   return (
     <nav
-      aria-label="Разделы"
+      aria-label="Sections"
       className="fixed inset-x-0 bottom-0 z-10 border-t border-neutral-200 bg-white"
     >
       <ul className="mx-auto flex max-w-[632px] justify-around">

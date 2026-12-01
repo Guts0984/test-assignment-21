@@ -28,7 +28,7 @@ export const DeletePostButton = ({ postId }: { readonly postId: string }) => {
         setAsking(false);
       }}
     >
-      {asking ? 'Точно удалить?' : 'Удалить'}
+      {asking ? 'Really delete?' : 'Delete'}
     </Button>
   );
 };

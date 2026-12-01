@@ -46,6 +46,19 @@ server {
   location /api/ {
     proxy_pass http://api;
     error_page 413 = @too_large;
+    error_page 502 504 = @retry;
+    error_page 503 = @unavailable;
+  }
+
+  # When the list of copies changes while a request is waiting on a dead one, nginx finds no
+  # copy to retry it on. A request that is safe to repeat gets one fresh attempt.
+  location @retry {
+    recursive_error_pages on;
+    if ($request_method ~ ^(POST|PATCH)$) {
+      return 503 '{"error":{"code":"SERVICE_UNAVAILABLE","message":"The service cannot handle the request right now"}}';
+    }
+    default_type application/json;
+    proxy_pass http://api;
     error_page 502 503 504 = @unavailable;
   }
 

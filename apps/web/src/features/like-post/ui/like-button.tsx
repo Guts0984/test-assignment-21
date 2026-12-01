@@ -46,7 +46,7 @@ export const LikeButton = ({ post }: { readonly post: PostCard }) => {
       type="button"
       data-testid="like-button"
       aria-pressed={post.likedByMe}
-      aria-label={post.likedByMe ? 'Убрать лайк' : 'Поставить лайк'}
+      aria-label={post.likedByMe ? 'Unlike' : 'Like'}
       onClick={() => {
         mutation.mutate(!post.likedByMe);
       }}

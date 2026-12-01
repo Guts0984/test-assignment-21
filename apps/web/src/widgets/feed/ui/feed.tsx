@@ -23,7 +23,7 @@ export const Feed = ({
   const posts = data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <section aria-label="Лента">
+    <section aria-label="Feed">
       {fresh.count > 0 && (
         // Floats over the feed, so appearing moves nothing.
         <div className="fixed inset-x-0 top-3 z-20 flex justify-center">
@@ -40,15 +40,15 @@ export const Feed = ({
       <PostList listKey="feed" posts={posts} render={render} onEndReached={loadMore} />
       {data && posts.length === 0 && !hasNextPage && (
         <p className="py-10 text-center text-neutral-600">
-          Здесь пока пусто. Найдите людей и подпишитесь на них.
+          Nothing here yet. Find people and follow them.
         </p>
       )}
-      {!data && !isError && <p className="py-10 text-center text-neutral-600">Загрузка…</p>}
+      {!data && !isError && <p className="py-10 text-center text-neutral-600">Loading…</p>}
       {isError && (
         <div className="py-6 text-center">
-          <p className="mb-2 text-red-700">Не удалось загрузить ленту</p>
+          <p className="mb-2 text-red-700">Could not load the feed</p>
           <Button variant="secondary" onClick={() => void refetch()}>
-            Повторить
+            Try again
           </Button>
         </div>
       )}

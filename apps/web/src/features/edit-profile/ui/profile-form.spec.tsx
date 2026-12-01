@@ -13,7 +13,7 @@ const me = {
   id: 1,
   email: 'a@example.com',
   username: 'anna',
-  name: 'Аня',
+  name: 'Anna',
   bio: '',
   isPrivate: false,
   avatarPhotoId: null,
@@ -28,13 +28,13 @@ describe('profile form', () => {
         <ProfileForm me={me} />
       </QueryClientProvider>,
     );
-    fireEvent.input(screen.getByLabelText('Имя'), { target: { value: '  ' } });
-    fireEvent.input(screen.getByLabelText('О себе'), { target: { value: 'x'.repeat(301) } });
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    fireEvent.input(screen.getByLabelText('Name'), { target: { value: '  ' } });
+    fireEvent.input(screen.getByLabelText('About'), { target: { value: 'x'.repeat(301) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual([
-        'Имя — от 1 до 60 символов',
-        'Не больше 300 символов',
+        'Name: 1 to 60 characters',
+        'No more than 300 characters',
       ]);
     });
     expect(fetchStub).not.toHaveBeenCalled();

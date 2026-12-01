@@ -7,10 +7,10 @@ import { Button } from '@/shared/ui';
 
 const key = ['exports'] as const;
 const STATUS = {
-  pending: 'В очереди',
-  running: 'Собирается',
-  ready: 'Готов',
-  failed: 'Не получилось',
+  pending: 'Queued',
+  running: 'Building',
+  ready: 'Ready',
+  failed: 'Failed',
 } as const;
 
 const active = (item: ExportInfo) => item.status === 'pending' || item.status === 'running';
@@ -28,10 +28,10 @@ export const ExportPanel = () => {
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
   return (
-    <section aria-label="Мои данные" className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Мои данные</h2>
+    <section aria-label="My data" className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">My data</h2>
       <p className="text-sm text-neutral-600">
-        Архив со всеми вашими постами, фото, комментариями и лайками.
+        An archive with all your posts, photos, comments and likes.
       </p>
       <Button
         disabled={request.isPending || list.data?.items.some(active)}
@@ -39,7 +39,7 @@ export const ExportPanel = () => {
           request.mutate();
         }}
       >
-        Собрать архив
+        Build archive
       </Button>
       {request.error instanceof ApiError && (
         <p role="alert" className="text-sm text-red-700">
@@ -52,11 +52,11 @@ export const ExportPanel = () => {
             <span className="text-sm">
               {formatDate(item.createdAt)} — {STATUS[item.status]}
               {item.sizeBytes !== null &&
-                `, ${countOf(Math.ceil(item.sizeBytes / 1024), ['КБ', 'КБ', 'КБ'])}`}
+                `, ${countOf(Math.ceil(item.sizeBytes / 1024), ['KB', 'KB'])}`}
             </span>
             {item.downloadUrl && (
               <a href={item.downloadUrl} className="text-sm underline" download>
-                Скачать
+                Download
               </a>
             )}
           </li>

@@ -24,9 +24,9 @@ export const BlockedUsers = () => {
   });
   const people = list.data?.pages.flatMap((page) => page.items) ?? [];
   return (
-    <section aria-label="Заблокированные">
-      <h2 className="mb-2 text-lg font-semibold">Заблокированные</h2>
-      {people.length === 0 && <p className="text-neutral-600">Никого</p>}
+    <section aria-label="Blocked">
+      <h2 className="mb-2 text-lg font-semibold">Blocked</h2>
+      {people.length === 0 && <p className="text-neutral-600">Nobody</p>}
       {people.map((user) => (
         <div key={user.id}>
           {/* A blocked profile cannot be opened, so the row is not a link. */}
@@ -40,14 +40,14 @@ export const BlockedUsers = () => {
                 unblock.mutate(user.id);
               }}
             >
-              Разблокировать
+              Unblock
             </Button>
           </div>
         </div>
       ))}
       {list.hasNextPage && (
         <Button variant="secondary" onClick={() => void list.fetchNextPage()}>
-          Показать ещё
+          Show more
         </Button>
       )}
     </section>

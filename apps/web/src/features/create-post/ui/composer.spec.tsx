@@ -18,7 +18,7 @@ const show = () =>
     </QueryClientProvider>,
   );
 
-const publish = () => fireEvent.click(screen.getByRole('button', { name: 'Опубликовать' }));
+const publish = () => fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
 
 describe('composer', () => {
   it('asks for text or a photo at the field', async () => {
@@ -27,7 +27,7 @@ describe('composer', () => {
     show();
     publish();
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toBe('Напишите что-нибудь или добавьте фото');
+      expect(screen.getByRole('alert').textContent).toBe('Write something or add a photo');
     });
     expect(fetchStub).not.toHaveBeenCalled();
   });
@@ -40,12 +40,12 @@ describe('composer', () => {
     const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.jpg');
     fireEvent.change(input, { target: { files: [big] } });
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toBe('Файл больше 10 МБ');
+      expect(screen.getByRole('alert').textContent).toBe('The file is over 10 MB');
     });
     const five = Array.from({ length: 5 }, (_, i) => new File(['x'], `${i}.jpg`));
     fireEvent.change(input, { target: { files: five } });
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toBe('Не больше 4 фото');
+      expect(screen.getByRole('alert').textContent).toBe('No more than 4 photos');
     });
     expect(fetchStub).not.toHaveBeenCalled();
   });

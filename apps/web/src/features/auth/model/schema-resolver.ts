@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { FieldValues, Resolver } from 'react-hook-form';
 import { fieldText } from '@/shared/lib';
 
-/** The shared schema decides what is valid; the words under the field are Russian. */
+/** The shared schema decides what is valid; the app decides the words under the field. */
 export const schemaResolver = <T extends FieldValues>(
   schema: Parameters<typeof zodResolver>[0],
 ): Resolver<T> => {

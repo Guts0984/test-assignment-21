@@ -5,9 +5,9 @@ import { api, unwrap, type Profile } from '@/shared/api';
 import { Button } from '@/shared/ui';
 
 const LABEL = {
-  none: 'Подписаться',
-  requested: 'Отменить заявку',
-  following: 'Отписаться',
+  none: 'Follow',
+  requested: 'Cancel request',
+  following: 'Unfollow',
 } as const;
 
 /** After the relation changes, lists that depend on it are loaded afresh. */
@@ -63,7 +63,7 @@ export const BlockButton = ({ userId }: { readonly userId: number }) => {
         block.mutate();
       }}
     >
-      Заблокировать
+      Block
     </Button>
   );
 };

@@ -11,17 +11,17 @@ afterAll(() => app.close());
 describe('profile', () => {
   it('updates name and bio, leaving the rest alone', async () => {
     const [me, other] = await actors(app, 2);
-    const reply = await me!.patch('/api/me/profile', { name: '  Аня  ', bio: 'Привет 👋' });
-    expect(reply.body).toMatchObject({ name: 'Аня', bio: 'Привет 👋', isPrivate: false });
+    const reply = await me!.patch('/api/me/profile', { name: '  Anna  ', bio: 'Hello 👋' });
+    expect(reply.body).toMatchObject({ name: 'Anna', bio: 'Hello 👋', isPrivate: false });
     expect((await other!.get(`/api/users/${me!.username}`)).body).toMatchObject({
-      name: 'Аня',
-      bio: 'Привет 👋',
+      name: 'Anna',
+      bio: 'Hello 👋',
       isSelf: false,
       followState: 'none',
     });
     await me!.patch('/api/me/profile', { bio: '' });
     expect((await me!.get(`/api/users/${me!.username}`)).body).toMatchObject({
-      name: 'Аня',
+      name: 'Anna',
       bio: '',
       isSelf: true,
     });

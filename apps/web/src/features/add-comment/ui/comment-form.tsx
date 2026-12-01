@@ -35,7 +35,7 @@ export const CommentForm = ({ postId }: { readonly postId: string }) => {
     <form onSubmit={(event) => void submit(event)} noValidate className="flex items-end gap-2">
       <div className="flex-1">
         <Field
-          label="Комментарий"
+          label="Comment"
           maxLength={1000}
           error={formState.errors.text?.message ?? failure}
           {...register('text', {
@@ -44,7 +44,7 @@ export const CommentForm = ({ postId }: { readonly postId: string }) => {
         />
       </div>
       <Button type="submit" disabled={formState.isSubmitting}>
-        Отправить
+        Send
       </Button>
     </form>
   );

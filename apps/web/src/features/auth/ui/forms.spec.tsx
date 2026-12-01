@@ -29,11 +29,11 @@ describe('login form', () => {
     const fetchStub = answer(200, {});
     render(<LoginForm />);
     type('Email', 'nope');
-    fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
     await waitFor(() => {
-      expect(errorAt('Email')).toBe('Введите корректный email');
+      expect(errorAt('Email')).toBe('Enter a valid email');
     });
-    expect(errorAt('Пароль')).toContain('Пароль');
+    expect(errorAt('Password')).toContain('Password');
     expect(fetchStub).not.toHaveBeenCalled();
   });
 
@@ -41,10 +41,10 @@ describe('login form', () => {
     answer(401, { error: { code: 'UNAUTHENTICATED', message: 'x' } });
     render(<LoginForm />);
     type('Email', 'a@example.com');
-    type('Пароль', 'wrong-password');
-    fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
+    type('Password', 'wrong-password');
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toBe('Неверный email или пароль');
+      expect(screen.getByRole('alert').textContent).toBe('Wrong email or password');
     });
   });
 });
@@ -55,21 +55,21 @@ describe('registration form', () => {
       error: { code: 'CONFLICT', message: 'x', fields: [{ path: 'username', message: 'x' }] },
     });
     render(<RegisterForm />);
-    type('Имя', 'Аня');
-    type('Ник', 'anna');
+    type('Name', 'Anna');
+    type('Username', 'anna');
     type('Email', 'a@example.com');
-    type('Пароль', 'long-password');
-    fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
+    type('Password', 'long-password');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
     await waitFor(() => {
-      expect(errorAt('Ник')).toBe('Этот ник уже занят');
+      expect(errorAt('Username')).toBe('This username is taken');
     });
   });
 
   it('checks every field before sending', async () => {
     const fetchStub = answer(202, {});
     render(<RegisterForm />);
-    type('Ник', 'Bad Nick!');
-    fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
+    type('Username', 'Bad Nick!');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
     await waitFor(() => {
       expect(screen.getAllByRole('alert')).toHaveLength(4);
     });

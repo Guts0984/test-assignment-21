@@ -7,8 +7,7 @@ export const SEARCH_LIMIT = 10;
 export const TYPO_MIN_LENGTH = 3;
 
 /** The form in which names, nicks and queries are compared. */
-export const foldName = (value: string): string =>
-  value.toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ').trim();
+export const foldName = (value: string): string => value.toLowerCase().replace(/\s+/g, ' ').trim();
 
 export const searchQuerySchema = z.strictObject({
   q: text(1, 50)

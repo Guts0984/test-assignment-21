@@ -25,9 +25,9 @@ export const PeopleSearch = () => {
   return (
     <div className="flex flex-col gap-3">
       <Field
-        label="Поиск людей"
+        label="Search people"
         type="search"
-        placeholder="Имя или ник"
+        placeholder="Name or username"
         maxLength={50}
         autoComplete="off"
         onChange={(event) => suggester?.type(event.target.value)}
@@ -39,7 +39,7 @@ export const PeopleSearch = () => {
           </li>
         ))}
       </ul>
-      {found?.items.length === 0 && <p className="text-neutral-600">Никого не нашли</p>}
+      {found?.items.length === 0 && <p className="text-neutral-600">Nobody found</p>}
     </div>
   );
 };

@@ -42,7 +42,7 @@ export const ProfileForm = ({ me }: { readonly me: Me }) => {
     const updated = await unwrap(api.PATCH('/api/me/profile', { body: change }));
     client.setQueryData(meKey, updated);
     await client.invalidateQueries({ queryKey: ['profile'] });
-    setNotice('Сохранено');
+    setNotice('Saved');
   };
 
   const submit = handleSubmit(async (values) => {
@@ -71,7 +71,7 @@ export const ProfileForm = ({ me }: { readonly me: Me }) => {
   const changeAvatar = async (file: File | undefined) => {
     if (!file) return;
     setAvatarError(undefined);
-    setNotice('Обрабатываем фото…');
+    setNotice('Processing photo…');
     try {
       await save({ avatarPhotoId: await processedAvatar(file) });
     } catch (error) {
@@ -85,7 +85,7 @@ export const ProfileForm = ({ me }: { readonly me: Me }) => {
       <div className="flex items-center gap-4">
         <Avatar user={me} size={64} />
         <label className="flex flex-col gap-1 text-sm font-medium">
-          Аватар
+          Avatar
           <input
             type="file"
             data-testid="avatar-input"
@@ -99,11 +99,11 @@ export const ProfileForm = ({ me }: { readonly me: Me }) => {
           {avatarError}
         </p>
       )}
-      <Field label="Имя" error={formState.errors.name?.message} {...register('name')} />
-      <Field label="О себе" multiline error={formState.errors.bio?.message} {...register('bio')} />
+      <Field label="Name" error={formState.errors.name?.message} {...register('name')} />
+      <Field label="About" multiline error={formState.errors.bio?.message} {...register('bio')} />
       <label className="flex min-h-10 items-center gap-3">
         <input type="checkbox" className="size-5" {...register('isPrivate')} />
-        <span>Закрытый аккаунт: посты видят только одобренные подписчики</span>
+        <span>Private account: only approved followers see your posts</span>
       </label>
       {failure && (
         <p role="alert" className="text-sm text-red-700">
@@ -116,7 +116,7 @@ export const ProfileForm = ({ me }: { readonly me: Me }) => {
         </p>
       )}
       <Button type="submit" disabled={formState.isSubmitting}>
-        Сохранить
+        Save
       </Button>
     </form>
   );
