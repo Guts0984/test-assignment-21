@@ -26,21 +26,36 @@ const decodeHeic = async (
 ): Promise<Result<Picture, PhotoErrorCode>> => {
   // Loaded with the first HEIC: the decoder costs memory that other work does not need.
   const { default: libheif } = await import('libheif-js/wasm-bundle.js');
-  const [image] = new libheif.HeifDecoder().decode(file);
+  const heif = new libheif.HeifDecoder();
+  const [image] = heif.decode(file);
   if (!image) return unreadable;
   const width = image.get_width();
   const height = image.get_height();
-  // Checked before any pixel buffer is allocated.
+  // Checked before any pixel is decoded.
   if (width * height > maxPixels) return tooLarge;
-  const pixels = Buffer.alloc(width * height * 4);
-  const complete = await new Promise<boolean>((resolve) => {
-    image.display({ data: pixels, width, height }, (shown) => {
-      resolve(shown !== null);
-    });
-  });
+  // Straight to RGB: libheif's own display() asks for RGBA, which costs a third more memory
+  // in the wasm heap and a second RGBA copy in JS, and a photo has no alpha anyway.
+  const decoded = await libheif.heif_js_decode_image2(
+    image.handle,
+    libheif.heif_colorspace.heif_colorspace_RGB,
+    libheif.heif_chroma.heif_chroma_interleaved_RGB,
+  );
+  const plane = decoded.code ? undefined : decoded.channels[0];
+  if (plane) libheif.heif_image_release(decoded.image);
   image.free();
-  if (!complete) return unreadable;
-  const raw = { width, height, channels: 4 as const };
+  libheif.heif_context_free(heif.decoder);
+  if (!plane) return unreadable;
+  // Rows may be padded; sharp wants them packed.
+  const row = width * 3;
+  const pixels =
+    plane.stride === row
+      ? Buffer.from(plane.data.buffer, plane.data.byteOffset, row * height)
+      : Buffer.concat(
+          Array.from({ length: height }, (_, y) =>
+            plane.data.subarray(y * plane.stride, y * plane.stride + row),
+          ),
+        );
+  const raw = { width, height, channels: 3 as const };
   return ok({ open: () => sharp(pixels, { raw }), width, height });
 };
 

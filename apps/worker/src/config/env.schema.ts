@@ -25,6 +25,8 @@ export const envSchema = z.object({
   FANOUT_CONCURRENCY: int(4),
   /** Decompression-bomb limit, checked from the header before decoding. */
   UPLOAD_MAX_PIXELS: int(50_000_000),
+  /** Lower limit for HEIC, PNG and progressive JPEG, which cannot be shrunk while read. */
+  PHOTO_UNSHRINKABLE_MAX_PIXELS: int(12_500_000),
   PHOTO_CONCURRENCY: int(3),
   SHARP_CONCURRENCY: int(1),
   EXPORT_CONCURRENCY: int(1),

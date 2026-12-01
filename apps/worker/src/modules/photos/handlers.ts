@@ -2,8 +2,12 @@ import { rows, type Db, type Storage } from '@app/db';
 import { variantKey, type JobPayload, type PhotoErrorCode } from '@app/shared';
 import { buffer } from 'node:stream/consumers';
 import type { Emit } from '../realtime/emitter';
-import { decode } from './domain/decode';
-import { makeVariants, type Variant } from './domain/variants';
+import sharp from 'sharp';
+import { createGate, type Gate } from './domain/gate';
+import { readHeader } from './domain/header';
+import type { Rendered } from './domain/render';
+import { photoWeight, pixelLimit } from './domain/weight';
+import { renderInThread } from './run-in-thread';
 
 type Pending = { ownerId: number; originalKey: string };
 
@@ -12,6 +16,10 @@ export type PhotoDeps = {
   readonly storage: Storage;
   readonly emit: Emit;
   readonly maxPixels: number;
+  /** Lower limit for pictures that cannot be shrunk while read (HEIC, PNG, progressive JPEG). */
+  readonly maxUnshrinkablePixels: number;
+  /** Photos that run in parallel; a heavy photo takes all of them. */
+  readonly concurrency: number;
 };
 
 /** `undefined` error: success. Only a photo still being processed changes. */
@@ -36,21 +44,25 @@ const finish = async (
   emit([ownerId], 'photo.updated', { photoId, status: failed ? 'failed' : 'ready' });
 };
 
-type Rendered =
-  | { readonly error: PhotoErrorCode }
-  | { readonly width: number; readonly height: number; readonly variants: Variant[] };
-
-const render = async (file: Buffer, maxPixels: number): Promise<Rendered> => {
-  const picture = await decode(file, maxPixels);
-  if (!picture.ok) return { error: picture.error };
-  const { width, height } = picture.value;
-  return { width, height, variants: await makeVariants(picture.value) };
+/**
+ * The header decides before any pixel is decoded: the pixel limit, and how much of the worker
+ * the photo takes (a heavy one runs alone). Decoding itself happens in a thread.
+ */
+const render = async (file: Buffer, deps: PhotoDeps, gate: Gate): Promise<Rendered> => {
+  // A header that cannot be read means a broken file: retrying cannot repair it.
+  const header = await readHeader(file).catch(() => undefined);
+  if (!header) return { error: 'PHOTO_UNREADABLE' };
+  const limit = pixelLimit(header, deps.maxPixels, deps.maxUnshrinkablePixels);
+  if (header.pixels > limit) return { error: 'PHOTO_TOO_MANY_PIXELS' };
+  return gate.run(photoWeight(header, deps.concurrency), () =>
+    renderInThread({ file, maxPixels: limit, sharpThreads: sharp.concurrency() }),
+  );
 };
 
 /** Idempotent: the same keys are written again with the same content. */
-export const photo =
-  (deps: PhotoDeps) =>
-  async ({ photoId }: JobPayload<'photo'>) => {
+export const photo = (deps: PhotoDeps) => {
+  const gate = createGate(deps.concurrency);
+  return async ({ photoId }: JobPayload<'photo'>) => {
     const [row] = await rows<Pending>(
       deps.db.pool,
       `SELECT owner_id AS "ownerId", original_key AS "originalKey"
@@ -59,16 +71,17 @@ export const photo =
     );
     if (!row) return;
     const file = await buffer(await deps.storage.get(row.originalKey));
-    // A decoder that throws means a broken file: retrying cannot repair it.
-    const outcome = await render(file, deps.maxPixels).catch((): Rendered => ({
-      error: 'PHOTO_UNREADABLE',
-    }));
+    // A crashed thread rejects here on purpose, so that the runner retries the job.
+    const outcome = await render(file, deps, gate);
     if ('variants' in outcome) {
       await Promise.all(
-        outcome.variants.map((v) =>
-          deps.storage.put(variantKey(photoId, v.width), v.data, v.data.length, 'image/webp'),
-        ),
+        outcome.variants.map((v) => {
+          // A thread's answer arrives as a plain Uint8Array; the storage client wants a Buffer.
+          const data = Buffer.from(v.data.buffer, v.data.byteOffset, v.data.length);
+          return deps.storage.put(variantKey(photoId, v.width), data, data.length, 'image/webp');
+        }),
       );
     }
     await finish(deps, photoId, row.ownerId, outcome);
   };
+};

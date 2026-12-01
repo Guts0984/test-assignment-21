@@ -72,7 +72,14 @@ export class OutboxService implements OnApplicationBootstrap, OnApplicationShutd
         cleanupFeed: cleanupFeed(db),
         purgePost: purgePost({ db, storage, emit }),
         notify: notify(db),
-        photo: photo({ db, storage, emit, maxPixels: env.UPLOAD_MAX_PIXELS }),
+        photo: photo({
+          db,
+          storage,
+          emit,
+          maxPixels: env.UPLOAD_MAX_PIXELS,
+          maxUnshrinkablePixels: env.PHOTO_UNSHRINKABLE_MAX_PIXELS,
+          concurrency: env.PHOTO_CONCURRENCY,
+        }),
         export: exportArchive({
           db,
           storage,
