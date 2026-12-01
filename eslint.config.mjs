@@ -43,7 +43,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/src/config/env.ts', '**/src/shared/config/env.ts', '**/*.config.{ts,mts,mjs}'],
+    files: [
+      '**/src/config/env.ts',
+      'bench/src/stack.ts',
+      '**/src/shared/config/env.ts',
+      '**/*.config.{ts,mts,mjs}',
+    ],
     rules: { 'no-restricted-properties': 'off' },
   },
   {

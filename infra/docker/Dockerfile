@@ -17,6 +17,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps apps
+# The bench is not part of any image.
 RUN pnpm build
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter=@app/api deploy --prod --legacy --store-dir=/pnpm/store /out/api && \

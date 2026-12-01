@@ -37,7 +37,7 @@ export const envSchema = z.object({
   DATABASE_URL: z.url(),
   DB_POOL_MAX: int(10),
   REDIS_URL: z.url().default('redis://redis:6379'),
-  REDIS_COMMAND_TIMEOUT_MS: int(50),
+  REDIS_COMMAND_TIMEOUT_MS: int(500),
   REDIS_KEY_PREFIX: z.string().min(1).default('feed'),
   MINIO_ENDPOINT: z.url().default('http://minio:9000'),
   MINIO_BUCKET: z.string().min(3).default('feed'),

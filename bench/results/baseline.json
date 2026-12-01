@@ -1,0 +1,246 @@
+{
+  "label": "baseline",
+  "date": "2026-12-01T13:20:35.203Z",
+  "commit": "53dbc88",
+  "machine": {
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+    "logicalCpus": 8,
+    "memoryGb": 19,
+    "stackCpus": "0,1,2,3",
+    "loadCpus": "4,5,6,7",
+    "note": "load generator on separate logical CPUs that share physical cores with the stack"
+  },
+  "data": {
+    "users": 50001,
+    "posts": 100020,
+    "starFollowers": 50000,
+    "readerFollowsMin": 2000,
+    "cohortFollowsMin": 200,
+    "exporterPosts": 20000,
+    "exporterLikes": 50000,
+    "seconds": 27.3,
+    "megabytes": 767
+  },
+  "results": [
+    {
+      "id": "1",
+      "name": "First feed page, 200 readers × 2,000 follows",
+      "p50": 2076.2268279999844,
+      "p95": 2511.366363999987,
+      "budget": "p95 < 50 ms",
+      "pass": false,
+      "details": {
+        "paced requests": 2106,
+        "paced p50 ms": 2076.2,
+        "paced p95 ms": 2511.4,
+        "paced max ms": 2862.6,
+        "paced failed": 0,
+        "no think time requests": 1091,
+        "no think time p50 ms": 1985.1,
+        "no think time p95 ms": 2904.3,
+        "no think time max ms": 3791.2,
+        "no think time failed": 0,
+        "no think time pages per second": 109
+      }
+    },
+    {
+      "id": "2",
+      "name": "Next pages, 50 deep",
+      "p50": 1405.4923920000438,
+      "p95": 3104.1016560000135,
+      "budget": "p95 < 50 ms at any depth",
+      "pass": false,
+      "details": {
+        "all depths requests": 10000,
+        "all depths p50 ms": 1405.5,
+        "all depths p95 ms": 2572.4,
+        "all depths max ms": 3374.8,
+        "all depths failed": 0,
+        "posts repeated across pages": 0,
+        "pages 1-5 p95 ms": 3104.1,
+        "pages 6-10 p95 ms": 1621.7,
+        "pages 11-15 p95 ms": 2295.4,
+        "pages 16-20 p95 ms": 2344.6,
+        "pages 21-25 p95 ms": 1422.1,
+        "pages 26-30 p95 ms": 2244.1,
+        "pages 31-35 p95 ms": 2238.3,
+        "pages 36-40 p95 ms": 1412,
+        "pages 41-45 p95 ms": 2238.6,
+        "pages 46-50 p95 ms": 2241.5
+      }
+    },
+    {
+      "id": "3",
+      "name": "Post reaches followers (50 authors + the 50k author at once)",
+      "p50": 164.98958799999673,
+      "p95": 276.7420010000351,
+      "budget": "others p95 < 1 s; 50k author < 5 s",
+      "pass": true,
+      "details": {
+        "ordinary posts": 250,
+        "ordinary p95 ms": 276.7,
+        "ordinary max ms": 332.2,
+        "50k author p50 ms": 717.8,
+        "50k author slowest ms": 794.8,
+        "followers lacking a post": 0
+      }
+    },
+    {
+      "id": "4",
+      "name": "3,000 likes and unlikes per second on one post",
+      "p50": 5693.723494333273,
+      "p95": 6148.754931000003,
+      "budget": "p95 < 30 ms, also during kill -9; exact count; no timeouts",
+      "pass": false,
+      "details": {
+        "steady requests": 90000,
+        "steady p50 ms": 5693.7,
+        "steady p95 ms": 6148.8,
+        "steady max ms": 6399.9,
+        "steady failed": 87659,
+        "kill -9 of an api copy requests": 60000,
+        "kill -9 of an api copy p50 ms": 6148,
+        "kill -9 of an api copy p95 ms": 7286,
+        "kill -9 of an api copy max ms": 7586.4,
+        "kill -9 of an api copy failed": 57387,
+        "counter exact after ms": -1,
+        "counter exact after kill ms": 3631
+      }
+    },
+    {
+      "id": "5",
+      "name": "10,000 likes in a minute → one notification",
+      "p50": 5000.525132999988,
+      "p95": 5001.988872999966,
+      "budget": "1 grouped notification; not 10,000 rows; socket ≤ 1/s",
+      "pass": false,
+      "details": {
+        "like requests": 10000,
+        "like p50 ms": 5000.5,
+        "like p95 ms": 5002,
+        "like max ms": 5028.3,
+        "like failed": 6972,
+        "notification rows for the post": 1,
+        "notification rows of the author": 1,
+        "people in the group": 10000,
+        "socket messages": 90,
+        "smallest gap between messages ms": 997.5,
+        "jobs finished after last like ms": 30602.8
+      }
+    },
+    {
+      "id": "6",
+      "name": "People search, 50 rps, prefixes and one-letter typos",
+      "p50": 5001.377896000049,
+      "p95": 5002.5306460000575,
+      "budget": "p95 < 30 ms",
+      "pass": false,
+      "details": {
+        "search requests": 1500,
+        "search p50 ms": 5001.4,
+        "search p95 ms": 5002.5,
+        "search max ms": 5006.8,
+        "search failed": 1500,
+        "expected person missing": 0,
+        "empty answers": 0
+      }
+    },
+    {
+      "id": "7",
+      "name": "20 simultaneous 10 MB uploads → ready",
+      "p50": 5210.571910999948,
+      "p95": 6581.593663999927,
+      "budget": "ready < 3 s; worker peak < 300 MB",
+      "pass": false,
+      "details": {
+        "file bytes": 10485760,
+        "uploads": 20,
+        "failed": 0,
+        "slowest ready ms": 6651.4,
+        "worker peak MB": 284.9
+      }
+    },
+    {
+      "id": "8",
+      "name": "Export of 20,000 posts and 50,000 likes (feed p95 during it)",
+      "p50": 1952.155342000071,
+      "p95": 2732.273763999925,
+      "budget": "worker < 200 MB; feed p95 grows ≤ 20 %",
+      "pass": true,
+      "details": {
+        "feed alone requests": 2216,
+        "feed alone p50 ms": 1900.9,
+        "feed alone p95 ms": 2628,
+        "feed alone max ms": 2811.9,
+        "feed alone failed": 0,
+        "feed during export requests": 2116,
+        "feed during export p50 ms": 1952.2,
+        "feed during export p95 ms": 2732.3,
+        "feed during export max ms": 3023.4,
+        "feed during export failed": 0,
+        "feed p95 growth %": 4,
+        "worker peak MB": 123.5,
+        "exports": 8,
+        "export p50 ms": 4015.5,
+        "archive bytes": 819124
+      }
+    },
+    {
+      "id": "9",
+      "name": "FLUSHALL and Redis stopped under loads 1 and 4",
+      "p50": 6168.230645000003,
+      "p95": 8688.107600999996,
+      "budget": "no error or wrong answer; feed < 200 ms; budgets back within 60 s",
+      "pass": false,
+      "details": {
+        "feed before requests": 413,
+        "feed before p50 ms": 5516.3,
+        "feed before p95 ms": 6010,
+        "feed before max ms": 6285.7,
+        "feed before failed": 392,
+        "feed without redis requests": 662,
+        "feed without redis p50 ms": 6168.2,
+        "feed without redis p95 ms": 8688.1,
+        "feed without redis max ms": 8689,
+        "feed without redis failed": 662,
+        "feed recovered requests": 593,
+        "feed recovered p50 ms": 5471.6,
+        "feed recovered p95 ms": 5916.1,
+        "feed recovered max ms": 6157.7,
+        "feed recovered failed": 593,
+        "likes without redis requests": 90000,
+        "likes without redis p50 ms": 7263.4,
+        "likes without redis p95 ms": 9429.5,
+        "likes without redis max ms": 10341.7,
+        "likes without redis failed": 90000,
+        "likes recovered requests": 60000,
+        "likes recovered p50 ms": 5827.4,
+        "likes recovered p95 ms": 6318,
+        "likes recovered max ms": 6552.8,
+        "likes recovered failed": 60000,
+        "failed or wrong answers in the whole run": 377606,
+        "counter exact after ms": 2836.2
+      }
+    },
+    {
+      "id": "10",
+      "name": "Web feed on a phone",
+      "p50": null,
+      "p95": null,
+      "budget": "Lighthouse ≥ 90; JS ≤ 170 KB; ≤ 1,500 nodes; Back: same place, 0 requests",
+      "pass": true,
+      "details": {
+        "Lighthouse performance (median of 3)": 99,
+        "largest contentful paint ms": 1807.7,
+        "total blocking time ms": 96,
+        "layout shift": 0,
+        "feed JS gzip KB": 164.5,
+        "posts scrolled": 1020,
+        "most DOM nodes": 258,
+        "scroll step p95 ms": 32.9,
+        "scroll moved by Back px": 0,
+        "requests caused by Back": 0
+      }
+    }
+  ]
+}

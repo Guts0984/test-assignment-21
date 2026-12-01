@@ -402,19 +402,10 @@ Each block: branch `devN`, one commit, CI green (Linux), fast-forward to `main`.
 | 8 | B8 | Web profile, post, composer, comments, notifications, search, export, privacy, blocks |
 | 9 | B9 | nginx + api ×3 + full compose, cross-stack suite, 5 e2e |
 | 10 | B10 | `pnpm bench`, baseline numbers committed |
-| 11 | O1 | Feed query and index shape (P1, P2) |
-| 12 | O2 | Hybrid push/pull + separate queue (P3) |
-| 13 | O3 | Like group commit + delta counters (P4) |
-| 14 | O4 | Coalesced notification touch (P5) |
-| 15 | O5 | Search terms: prefix index, typo path (P6) |
-| 16 | O6 | Photo pipeline: shrink-on-load, effort, allocator, native HEIC if needed (P7) |
-| 17 | O7 | Export throttling and read batching (P8) |
-| 18 | O8 | Redis breaker and recovery (P9) |
-| 19 | O9 | Bundle split, SSR, image priority (P10) |
-| 20 | O10 | Card cache; kept or reverted by measurement |
+| 11… | O1–On | One commit per bottleneck the baseline shows, biggest first; about five expected, more only if a process still misses its budget. A process that already passes gets a journal entry and no commit |
 | last | Z | README completion, acceptance run, mutation check |
 
-O-blocks are hypotheses: the order follows what the baseline shows; a no-gain one is committed, logged, then reverted in its own commit; new ones may be added.
+Revised during B10 (agreed with the submitter): the fixed list O1–O10 is dropped. The matrix rows that name a particular O-block mean "the optimization commit for that process". Candidates, chosen only if measurement supports them: feed query (P1, P2), hybrid fan-out (P3), like batching (P4), notification coalescing (P5), search structure (P6), photo pipeline (P7), export (P8), Redis breaker (P9), web (P10). The card cache is not planned. A change without a measurable gain is still logged and reverted.
 
 **Baseline is straightforward, not broken.** It is correct (all invariant tests pass at CI sizes) and has no N+1, since the query-count tests are in CI from B4. It lacks: hybrid fan-out, like batching, coalescing, the search term table, tuned photos, the breaker, the card cache. The pending branch of the feed read is there from B5, because correctness without Redis needs it.
 
@@ -431,17 +422,8 @@ O-blocks are hypotheses: the order follows what the baseline shows; a no-gain on
 - [x] B7 web I
 - [x] B8 web II
 - [x] B9 full stack, cross-stack, e2e
-- [ ] B10 bench + baseline
-- [ ] O1 feed
-- [ ] O2 fan-out
-- [ ] O3 likes
-- [ ] O4 notifications
-- [ ] O5 search
-- [ ] O6 photos
-- [ ] O7 export
-- [ ] O8 Redis loss
-- [ ] O9 web
-- [ ] O10 card cache
+- [x] B10 bench + baseline
+- [ ] O: optimization commits (listed here as they land)
 - [ ] Z README + acceptance
 
 | Acceptance | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |

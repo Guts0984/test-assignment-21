@@ -9,7 +9,7 @@
     "build:libs": "pnpm -r --filter \"./packages/*\" run build",
     "build": "pnpm -r run build",
     "typecheck": "pnpm build:libs && pnpm -r run typecheck",
-    "lint": "pnpm build:libs && eslint . --max-warnings 0 && prettier --check . && pnpm --filter @app/web run lint:fsd && node scripts/check-layout.mjs && node scripts/check-readme.mjs",
+    "lint": "pnpm build:libs && eslint . --max-warnings 0 && prettier --check . && pnpm --filter @app/web run lint:fsd && node scripts/check-layout.mjs && node scripts/check-readme.mjs && node scripts/check-journal.mjs",
     "format": "prettier --write .",
     "test": "pnpm build:libs && pnpm --filter @app/worker build && pnpm -r --workspace-concurrency=1 run test",
     "infra:up": "docker compose up -d --wait postgres redis minio",
@@ -22,7 +22,8 @@
     "stack:up": "node scripts/stack.mjs up",
     "stack:down": "node scripts/stack.mjs down",
     "e2e": "pnpm --filter @app/web run e2e",
-    "test:stack": "pnpm build:libs && pnpm --filter @app/api run test:stack"
+    "test:stack": "pnpm build:libs && pnpm --filter @app/api run test:stack",
+    "bench": "pnpm build:libs && pnpm --filter @app/bench run build && node --env-file=.env bench/dist/main.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

@@ -1,0 +1,43 @@
+# Override for `pnpm bench`: the stack is held to the CPUs and memory the budgets assume
+# (4 CPUs, 8 GB; the limits below add up to under 7 GB) and rate limits are out of the way.
+x-bench: &bench
+  cpuset: ${BENCH_CPUSET}
+
+x-no-limits: &no-limits
+  RL_LIKES_MAX: '100000000'
+  RL_POSTS_MAX: '100000000'
+  RL_COMMENTS_MAX: '100000000'
+  RL_SEARCH_MAX: '100000000'
+  RL_UPLOADS_MAX: '100000000'
+  RL_EXPORTS_MAX: '100000000'
+  RL_FOLLOWS_MAX: '100000000'
+
+services:
+  postgres:
+    <<: *bench
+    mem_limit: 2g
+    shm_size: 256m
+    # Keeps the write-ahead log small: the data set must fit in 1 GB on disk.
+    command: ['postgres', '-c', 'max_wal_size=192MB', '-c', 'min_wal_size=64MB']
+  redis:
+    <<: *bench
+    mem_limit: 256m
+  minio:
+    <<: *bench
+    mem_limit: 512m
+  migrate:
+    <<: *bench
+    mem_limit: 512m
+  api:
+    <<: *bench
+    mem_limit: 768m
+    environment: *no-limits
+  worker:
+    <<: *bench
+    mem_limit: 512m
+  web:
+    <<: *bench
+    mem_limit: 512m
+  nginx:
+    <<: *bench
+    mem_limit: 128m

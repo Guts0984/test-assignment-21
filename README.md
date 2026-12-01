@@ -40,6 +40,89 @@ pnpm stack:down
 
 Running the apps without containers: `pnpm infra:up && pnpm db:migrate && pnpm db:seed`.
 
+## Benchmarks
+
+```bash
+cp .env.example .env
+pnpm install
+pnpm --filter @app/bench exec playwright install chromium   # for process 10
+pnpm bench                      # all 10 processes; exit code 1 if any budget is missed
+pnpm bench --only 1,2 --keep    # some processes, leaving the stack running
+pnpm bench --only 1,2 --reuse   # again on the same stack and data
+```
+
+`pnpm bench` builds its own compose project (`feed-bench`, port 8090) with empty volumes, so the
+demo database is never touched. The stack is pinned to 4 logical CPUs (`BENCH_CPUS`) with memory
+limits under 8 GB, rate limits are raised out of the way, and the load generator runs on the
+remaining CPUs. Results are printed and saved to `bench/results/<label>.json` (`--label`).
+
+Data, generated in SQL in about 30 s and 767 MB on disk (Postgres including its log, plus MinIO):
+50,001 users; one author followed by all other 50,000; 200 readers following exactly 2,000
+accounts; 1,000 users following 200 to 2,000; everybody else following 3; 100,020 posts, 20,000
+of them (and 50,000 likes) belonging to the export subject. Feed entries are materialized in
+full for the readers and partly for the 1,000, which is what keeps the set under 1 GB.
+
+How the load is read: "200 readers at once" is 200 clients, each asking for a page about once a
+second; the same readers with no pause are measured too and shown as information only. Likes and
+searches arrive at a fixed rate whether or not earlier ones were answered, and latency counts
+from the moment a request was due. Between processes the API is restarted and left-over jobs are
+drained, so that one overloaded process cannot slow the next.
+
+## Optimization journal
+
+The straightforward version first, then one commit per optimization. Tables are generated from
+`bench/results/` (`node scripts/journal-table.mjs`) and checked against them in CI.
+Latencies are milliseconds.
+
+Measured on an i5-1155G7 laptop (4 cores, 8 threads) running Linux. The load generator's threads
+share physical cores with the stack, and unrelated containers were running on the machine, so the
+figures are somewhat pessimistic.
+
+### Baseline: the straightforward version
+
+<!-- journal: before=- after=baseline processes=1,2,3,4,5,6,7,8,9,10 -->
+
+| # | Figure | Before | After |
+| --- | --- | --- | --- |
+| 1 | p50 / p95 ms, result | — / — / — | 2076.2 / 2511.4 / FAIL |
+| 1 | paced requests | — | 2106 |
+| 1 | no think time pages per second | — | 109 |
+| 2 | p50 / p95 ms, result | — / — / — | 1405.5 / 3104.1 / FAIL |
+| 2 | posts repeated across pages | — | 0 |
+| 2 | pages 46-50 p95 ms | — | 2241.5 |
+| 3 | p50 / p95 ms, result | — / — / — | 165.0 / 276.7 / PASS |
+| 3 | ordinary max ms | — | 332.2 |
+| 3 | 50k author slowest ms | — | 794.8 |
+| 3 | followers lacking a post | — | 0 |
+| 4 | p50 / p95 ms, result | — / — / — | 5693.7 / 6148.8 / FAIL |
+| 4 | kill -9 of an api copy p95 ms | — | 7286 |
+| 4 | steady failed | — | 87659 |
+| 4 | counter exact after ms | — | -1 |
+| 5 | p50 / p95 ms, result | — / — / — | 5000.5 / 5002.0 / FAIL |
+| 5 | people in the group | — | 10000 |
+| 5 | smallest gap between messages ms | — | 997.5 |
+| 5 | jobs finished after last like ms | — | 30602.8 |
+| 6 | p50 / p95 ms, result | — / — / — | 5001.4 / 5002.5 / FAIL |
+| 6 | expected person missing | — | 0 |
+| 6 | search failed | — | 1500 |
+| 7 | p50 / p95 ms, result | — / — / — | 5210.6 / 6581.6 / FAIL |
+| 7 | slowest ready ms | — | 6651.4 |
+| 7 | worker peak MB | — | 284.9 |
+| 7 | failed | — | 0 |
+| 8 | p50 / p95 ms, result | — / — / — | 1952.2 / 2732.3 / PASS |
+| 8 | feed p95 growth % | — | 4 |
+| 8 | worker peak MB | — | 123.5 |
+| 8 | export p50 ms | — | 4015.5 |
+| 9 | p50 / p95 ms, result | — / — / — | 6168.2 / 8688.1 / FAIL |
+| 9 | failed or wrong answers in the whole run | — | 377606 |
+| 9 | feed recovered p95 ms | — | 5916.1 |
+| 9 | likes recovered p95 ms | — | 6318 |
+| 10 | p50 / p95 ms, result | — / — / — | — / — / PASS |
+| 10 | Lighthouse performance (median of 3) | — | 99 |
+| 10 | feed JS gzip KB | — | 164.5 |
+| 10 | most DOM nodes | — | 258 |
+| 10 | requests caused by Back | — | 0 |
+
 ## Demo logins
 
 Password for every account: the `SEED_PASSWORD` value in `.env` (`demo-password-123` in `.env.example`).
