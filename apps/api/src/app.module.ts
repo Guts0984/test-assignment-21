@@ -7,6 +7,11 @@ import { RateLimitGuard } from './common/rate-limit/rate-limit.guard';
 import { ValidationPipe } from './common/validation.pipe';
 import { InfraModule, type InfraOptions } from './infra/infra.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { CommentsModule } from './modules/comments/comments.module';
+import { FeedModule } from './modules/feed/feed.module';
+import { LikesModule } from './modules/likes/likes.module';
+import { PostsModule } from './modules/posts/posts.module';
+import { SearchModule } from './modules/search/search.module';
 import { GraphModule } from './modules/graph/graph.module';
 import { HealthModule } from './modules/health/health.module';
 import { ProfilesModule } from './modules/profiles/profiles.module';
@@ -22,6 +27,11 @@ export class AppModule {
         AuthModule,
         ProfilesModule,
         GraphModule,
+        PostsModule,
+        FeedModule,
+        LikesModule,
+        CommentsModule,
+        SearchModule,
       ],
       providers: [
         // Order matters: the limiter needs the user that the first guard identifies.

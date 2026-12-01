@@ -13,6 +13,14 @@ const limits = {
   RL_REGISTER_IP_WINDOW_SEC: int(60),
   RL_FOLLOWS_MAX: int(60),
   RL_FOLLOWS_WINDOW_SEC: int(60),
+  RL_POSTS_MAX: int(10),
+  RL_POSTS_WINDOW_SEC: int(60),
+  RL_LIKES_MAX: int(120),
+  RL_LIKES_WINDOW_SEC: int(60),
+  RL_COMMENTS_MAX: int(30),
+  RL_COMMENTS_WINDOW_SEC: int(60),
+  RL_SEARCH_MAX: int(120),
+  RL_SEARCH_WINDOW_SEC: int(60),
 };
 
 export const envSchema = z.object({

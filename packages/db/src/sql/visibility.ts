@@ -15,3 +15,8 @@ export const canSeeProfileSql = (viewer: string, other: string): string =>
 export const canSeePostsSql = (viewer: string, author: string, authorIsPrivate: string): string =>
   `(${author} = ${viewer} OR (${notBlockedSql(viewer, author)}
     AND (NOT ${authorIsPrivate} OR ${followsSql(viewer, author)})))`;
+
+/** Whose posts belong in the viewer's feed: their own and those of people they follow. */
+export const inFeedSql = (viewer: string, author: string): string =>
+  `(${author} = ${viewer}
+    OR (${followsSql(viewer, author)} AND ${notBlockedSql(viewer, author)}))`;

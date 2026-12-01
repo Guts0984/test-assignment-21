@@ -425,7 +425,7 @@ O-blocks are hypotheses: the order follows what the baseline shows; a no-gain on
 - [x] B1 scaffold + CI
 - [x] B2 database
 - [x] B3 api core I
-- [ ] B4 api core II
+- [x] B4 api core II
 - [ ] B5 outbox, fan-out, notifications
 - [ ] B6 photos, export, realtime
 - [ ] B7 web I

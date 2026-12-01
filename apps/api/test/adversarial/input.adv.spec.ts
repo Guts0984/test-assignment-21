@@ -127,4 +127,37 @@ describe('hostile input', () => {
   ])('%s', async (_, path, status, code) => {
     expectCoded(await me.get(path), status, code);
   });
+
+  it.each([
+    'limit=500',
+    'cursor=abc',
+    'cursor=djE6MA',
+    `cursor=${'a'.repeat(500)}`,
+    `cursor=${encodeURIComponent("' OR 1=1")}`,
+    'offset=10',
+  ])('bad cursor or page: ?%s is a coded 400', async (query) => {
+    expectCoded(await me.get(`/api/feed?${query}`), 400, 'VALIDATION_FAILED');
+  });
+
+  it.each(['0', '-1', 'abc', '9223372036854775808', '1.0', '0x10'])('post id %s', async (id) => {
+    expectCoded(await me.get(`/api/posts/${id}`), 400, 'VALIDATION_FAILED');
+    expectCoded(await me.put(`/api/posts/${id}/like`), 400, 'VALIDATION_FAILED');
+  });
+
+  it.each([
+    [{ since: 'x' }, '/api/feed/new?since=x'],
+    [{}, '/api/search/users'],
+    [{}, '/api/search/users?q='],
+    [{}, `/api/search/users?q=${'a'.repeat(51)}`],
+    [{}, '/api/search/users?q=a&q=b'],
+    [{}, '/api/search/users?q[a]=1'],
+  ])('query %#: %s', async (_, path) => {
+    expectCoded(await me.get(path), 400, 'VALIDATION_FAILED');
+  });
+
+  it('refuses oversized and wrong-typed id lists', async () => {
+    for (const ids of [[], Array.from({ length: 101 }, () => '1'), [1], 'x', [null]]) {
+      expectCoded(await me.post('/api/feed/visible', { ids }), 400, 'VALIDATION_FAILED');
+    }
+  });
 });

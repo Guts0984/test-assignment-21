@@ -11,6 +11,10 @@ beforeAll(async () => {
     RL_LOGIN_IP_EMAIL_MAX: String(MAX),
     RL_REGISTER_IP_MAX: String(MAX),
     RL_FOLLOWS_MAX: String(MAX),
+    RL_POSTS_MAX: String(MAX),
+    RL_LIKES_MAX: String(MAX),
+    RL_COMMENTS_MAX: String(MAX),
+    RL_SEARCH_MAX: String(MAX),
   });
 });
 afterAll(() => app.close());
@@ -71,6 +75,39 @@ const cases: readonly Case[] = [
         i % 2
           ? me!.del(`/api/users/${other!.id}/follow`)
           : me!.put(`/api/users/${other!.id}/follow`);
+    },
+  },
+  {
+    limit: 'posts per user',
+    allowed: MAX,
+    someone: async () => {
+      const me = await actor(app);
+      return (i) => me.post('/api/posts', { text: `post ${i}` });
+    },
+  },
+  {
+    limit: 'likes and unlikes per user',
+    allowed: MAX,
+    someone: async () => {
+      const me = await actor(app);
+      // Counted even when the post does not exist: probing ids is limited too.
+      return (i) => (i % 2 ? me.del('/api/posts/1/like') : me.put('/api/posts/1/like'));
+    },
+  },
+  {
+    limit: 'comments per user',
+    allowed: MAX,
+    someone: async () => {
+      const me = await actor(app);
+      return () => me.post('/api/posts/1/comments', { text: 'hi' });
+    },
+  },
+  {
+    limit: 'searches per user',
+    allowed: MAX,
+    someone: async () => {
+      const me = await actor(app);
+      return () => me.get('/api/search/users?q=ann');
     },
   },
 ];

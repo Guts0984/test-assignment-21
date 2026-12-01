@@ -42,6 +42,22 @@ export const LIMITS = {
     rule: (env) => rule(env.RL_FOLLOWS_MAX, env.RL_FOLLOWS_WINDOW_SEC),
     key: byUser,
   },
+  posts: {
+    rule: (env) => rule(env.RL_POSTS_MAX, env.RL_POSTS_WINDOW_SEC),
+    key: byUser,
+  },
+  likes: {
+    rule: (env) => rule(env.RL_LIKES_MAX, env.RL_LIKES_WINDOW_SEC),
+    key: byUser,
+  },
+  comments: {
+    rule: (env) => rule(env.RL_COMMENTS_MAX, env.RL_COMMENTS_WINDOW_SEC),
+    key: byUser,
+  },
+  search: {
+    rule: (env) => rule(env.RL_SEARCH_MAX, env.RL_SEARCH_WINDOW_SEC),
+    key: byUser,
+  },
 } as const satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof LIMITS;
