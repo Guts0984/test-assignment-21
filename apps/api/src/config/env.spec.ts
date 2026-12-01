@@ -8,6 +8,7 @@ const valid = {
   MINIO_ROOT_PASSWORD: 'password1',
   JWT_ACCESS_SECRET: 'a'.repeat(32),
   REFRESH_TOKEN_PEPPER: 'b'.repeat(32),
+  EXPORT_LINK_SECRET: 'c'.repeat(32),
 };
 
 const secrets = [
@@ -16,6 +17,7 @@ const secrets = [
   'MINIO_ROOT_PASSWORD',
   'JWT_ACCESS_SECRET',
   'REFRESH_TOKEN_PEPPER',
+  'EXPORT_LINK_SECRET',
 ] as const;
 const limitNames = Object.keys(envSchema.shape).filter((name) => name.startsWith('RL_'));
 

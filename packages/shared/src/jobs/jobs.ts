@@ -14,6 +14,10 @@ export const JOB_SCHEMAS = {
   cleanupFeed: z.strictObject({ followerId: userId, authorId: userId }),
   /** Remove the entries of a deleted post. */
   purgePost: z.strictObject({ postId: bigId }),
+  /** Make the WebP sizes of an uploaded photo. */
+  photo: z.strictObject({ photoId: z.uuid() }),
+  /** Build the archive of a user's data. */
+  export: z.strictObject({ exportId: z.uuid() }),
   /** Refresh one notification group and tell its recipient. */
   notify: z.strictObject({
     type: notificationType,
@@ -30,7 +34,7 @@ export type JobKind = keyof typeof JOB_SCHEMAS;
 export type JobPayload<K extends JobKind> = z.output<(typeof JOB_SCHEMAS)[K]>;
 export type NotificationType = z.infer<typeof notificationType>;
 
-export const QUEUE_NAMES = ['fanout', 'feed', 'notify'] as const;
+export const QUEUE_NAMES = ['fanout', 'feed', 'notify', 'photos', 'exports'] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 export const QUEUE_FOR: Readonly<Record<JobKind, QueueName>> = {
@@ -39,4 +43,6 @@ export const QUEUE_FOR: Readonly<Record<JobKind, QueueName>> = {
   cleanupFeed: 'feed',
   purgePost: 'feed',
   notify: 'notify',
+  photo: 'photos',
+  export: 'exports',
 };

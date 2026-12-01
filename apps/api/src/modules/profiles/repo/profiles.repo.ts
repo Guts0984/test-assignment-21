@@ -33,17 +33,36 @@ export const updateProfile = (
   jobs: Jobs,
   userId: number,
   input: UpdateProfileInput,
-): Promise<void> =>
+): Promise<'updated' | 'avatar_unavailable'> =>
   jobs.transaction(async (tx, emit) => {
+    if (input.avatarPhotoId) {
+      const usable = await rows(
+        tx,
+        `SELECT 1 FROM photos
+         WHERE id = $1 AND owner_id = $2 AND purpose = 'avatar' AND status = 'ready'`,
+        [input.avatarPhotoId, userId],
+      );
+      if (usable.length === 0) return 'avatar_unavailable';
+    }
     // The row lock of this update makes concurrent follows wait for the new privacy setting.
     await tx.query(
       `UPDATE users SET name = coalesce($2, name), bio = coalesce($3, bio),
-                        is_private = coalesce($4, is_private)
+                        is_private = coalesce($4, is_private),
+                        avatar_photo_id = CASE WHEN $5 THEN $6::uuid ELSE avatar_photo_id END
        WHERE id = $1`,
-      [userId, input.name ?? null, input.bio ?? null, input.isPrivate ?? null],
+      [
+        userId,
+        input.name ?? null,
+        input.bio ?? null,
+        input.isPrivate ?? null,
+        input.avatarPhotoId !== undefined,
+        input.avatarPhotoId ?? null,
+      ],
     );
-    if (input.isPrivate !== false) return;
-    for (const followerId of await approveAllRequests(tx, userId)) {
-      await approved(emit, followerId, userId);
+    if (input.isPrivate === false) {
+      for (const followerId of await approveAllRequests(tx, userId)) {
+        await approved(emit, followerId, userId);
+      }
     }
+    return 'updated';
   });

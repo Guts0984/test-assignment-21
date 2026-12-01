@@ -1,4 +1,12 @@
-import { bullPrefix, createQueues, purgeDone, takeDue, type Db, type RedisHandle } from '@app/db';
+import {
+  bullPrefix,
+  createQueues,
+  purgeDone,
+  takeDue,
+  type Db,
+  type RedisHandle,
+  type Storage,
+} from '@app/db';
 import { QUEUE_NAMES, type QueueName } from '@app/shared';
 import {
   Inject,
@@ -10,7 +18,12 @@ import {
 import { Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { Env } from '../../config/env.schema';
-import { DB, ENV, REDIS } from '../../infra/tokens';
+import { DB, ENV, REDIS, STORAGE } from '../../infra/tokens';
+import { exportArchive } from '../exports/handlers';
+import { photo } from '../photos/handlers';
+import { createEmitter } from '../realtime/emitter';
+import { sweepNotifications } from '../realtime/notification-sweeper';
+import { failAbandoned, removeExpired } from '../sweepers/sweepers';
 import { every, type Loop } from '../../infra/loop';
 import { backfill, fanout } from '../fanout/handlers';
 import { cleanupFeed, purgePost } from '../cleanup/handlers';
@@ -38,10 +51,12 @@ export class OutboxService implements OnApplicationBootstrap, OnApplicationShutd
     @Inject(ENV) private readonly env: Env,
     @Inject(DB) private readonly db: Db,
     @Inject(REDIS) private readonly redis: RedisHandle,
+    @Inject(STORAGE) private readonly storage: Storage,
   ) {}
 
   onApplicationBootstrap() {
-    const { env, db } = this;
+    const { env, db, storage } = this;
+    const emit = createEmitter(this.redis, env.REDIS_KEY_PREFIX);
     const run = createRunner({
       db,
       leaseSec: env.OUTBOX_LEASE_SEC,
@@ -50,17 +65,26 @@ export class OutboxService implements OnApplicationBootstrap, OnApplicationShutd
         this.logger.warn(message);
       },
       handlers: {
-        fanout: fanout(db, env.FANOUT_CHUNK),
+        fanout: fanout(db, env.FANOUT_CHUNK, emit),
         backfill: backfill(db),
         cleanupFeed: cleanupFeed(db),
-        purgePost: purgePost(db),
+        purgePost: purgePost({ db, storage, emit }),
         notify: notify(db),
+        photo: photo({ db, storage, emit, maxPixels: env.UPLOAD_MAX_PIXELS }),
+        export: exportArchive({
+          db,
+          storage,
+          emit,
+          retentionHours: env.EXPORT_RETENTION_HOURS,
+        }),
       },
     });
     const concurrency: Readonly<Record<QueueName, number>> = {
       fanout: env.FANOUT_CONCURRENCY,
       feed: 4,
       notify: 8,
+      photos: env.PHOTO_CONCURRENCY,
+      exports: env.EXPORT_CONCURRENCY,
     };
     this.connection = new Redis(env.REDIS_URL, {
       maxRetriesPerRequest: null,
@@ -96,6 +120,14 @@ export class OutboxService implements OnApplicationBootstrap, OnApplicationShutd
     this.loops = [
       every(env.OUTBOX_POLL_MS, reconcile, report),
       every(PURGE_EVERY_MS, () => purgeDone(db.pool, DONE_RETENTION_SEC), report),
+      every(PURGE_EVERY_MS, removeExpired(db, storage), report),
+      every(env.OUTBOX_LEASE_SEC * 1000, failAbandoned(db), report),
+      // Ticks faster than the interval so a pending message leaves soon after it may.
+      every(
+        Math.ceil(env.NOTIFY_MIN_INTERVAL_MS / 5),
+        sweepNotifications(db, emit, env.NOTIFY_MIN_INTERVAL_MS),
+        report,
+      ),
     ];
     this.stop = async () => {
       await direct.drain();

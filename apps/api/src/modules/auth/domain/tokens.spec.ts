@@ -10,7 +10,7 @@ const later = () => Math.floor(Date.now() / 1000) + 60;
 describe('access token', () => {
   it('round-trips', async () => {
     const token = await signAccessToken(secret, 60, session);
-    expect(await verifyAccessToken(secret, token)).toEqual(session);
+    expect(await verifyAccessToken(secret, token)).toMatchObject(session);
   });
 
   it.each([

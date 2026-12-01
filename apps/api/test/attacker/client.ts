@@ -7,6 +7,7 @@ export type Reply = {
   /** Parsed when the answer is JSON, text otherwise. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- checked by assertions
   readonly body: any;
+  readonly bytes: Buffer;
 };
 
 export type RequestOptions = {
@@ -53,12 +54,14 @@ export const client = (options: { readonly port: number; readonly ip?: string })
               if (value) cookies.set(name, value);
               else cookies.delete(name);
             }
-            const text = Buffer.concat(chunks).toString('utf8');
+            const bytes = Buffer.concat(chunks);
+            const text = bytes.toString('utf8');
             const isJson = response.headers['content-type']?.includes('application/json');
             resolve({
               status: response.statusCode ?? 0,
               headers: response.headers,
               body: isJson ? (JSON.parse(text) as unknown) : text,
+              bytes,
             });
           });
           response.on('error', reject);

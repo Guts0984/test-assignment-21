@@ -17,7 +17,7 @@ SELECT p.id::text AS id, p.text, p.published_at AS "publishedAt",
        EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = $1) AS "likedByMe",
        coalesce((SELECT json_agg(json_build_object('id', ph.id, 'width', ph.width,
                                                    'height', ph.height) ORDER BY ph.position)
-                 FROM photos ph WHERE ph.post_id = p.id), '[]') AS photos
+                 FROM photos ph WHERE ph.post_id = p.id AND ph.status = 'ready'), '[]') AS photos
 FROM posts p
 JOIN users u ON u.id = p.author_id
 LEFT JOIN post_counters c ON c.post_id = p.id

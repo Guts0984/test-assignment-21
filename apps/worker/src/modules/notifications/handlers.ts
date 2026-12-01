@@ -26,7 +26,8 @@ export const notify = (db: Db) => async (event: JobPayload<'notify'>) => {
   await rows(
     db.pool,
     `INSERT INTO notify_state (user_id, dirty_at) VALUES ($1, clock_timestamp())
-     ON CONFLICT (user_id) DO UPDATE SET dirty_at = excluded.dirty_at`,
+     ON CONFLICT (user_id) DO UPDATE SET dirty_at = excluded.dirty_at
+     WHERE notify_state.dirty_at IS NULL`,
     [event.recipientId],
   );
 };

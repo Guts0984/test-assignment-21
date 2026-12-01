@@ -23,6 +23,14 @@ export const envSchema = z.object({
   OUTBOX_MAX_ATTEMPTS: int(10),
   FANOUT_CHUNK: int(5000),
   FANOUT_CONCURRENCY: int(4),
+  /** Decompression-bomb limit, checked from the header before decoding. */
+  UPLOAD_MAX_PIXELS: int(50_000_000),
+  PHOTO_CONCURRENCY: int(3),
+  SHARP_CONCURRENCY: int(1),
+  EXPORT_CONCURRENCY: int(1),
+  EXPORT_RETENTION_HOURS: int(24),
+  /** One person gets at most one notification message per this interval. */
+  NOTIFY_MIN_INTERVAL_MS: int(1000, 100),
 });
 
 export type Env = Readonly<z.infer<typeof envSchema>>;

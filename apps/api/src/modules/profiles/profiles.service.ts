@@ -18,7 +18,7 @@ export class ProfilesService {
   }
 
   async update(userId: number, input: UpdateProfileInput) {
-    await updateProfile(this.jobs, userId, input);
-    return findMe(this.db, userId);
+    const outcome = await updateProfile(this.jobs, userId, input);
+    return outcome === 'updated' ? findMe(this.db, userId) : outcome;
   }
 }

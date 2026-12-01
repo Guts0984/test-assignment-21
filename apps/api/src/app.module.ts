@@ -8,14 +8,17 @@ import { ValidationPipe } from './common/validation.pipe';
 import { InfraModule, type InfraOptions } from './infra/infra.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CommentsModule } from './modules/comments/comments.module';
+import { ExportsModule } from './modules/exports/exports.module';
 import { FeedModule } from './modules/feed/feed.module';
 import { LikesModule } from './modules/likes/likes.module';
+import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PostsModule } from './modules/posts/posts.module';
 import { SearchModule } from './modules/search/search.module';
 import { GraphModule } from './modules/graph/graph.module';
 import { HealthModule } from './modules/health/health.module';
 import { ProfilesModule } from './modules/profiles/profiles.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
 
 @Module({})
 export class AppModule {
@@ -33,6 +36,9 @@ export class AppModule {
         LikesModule,
         CommentsModule,
         NotificationsModule,
+        MediaModule,
+        ExportsModule,
+        RealtimeModule,
         SearchModule,
       ],
       providers: [

@@ -5,7 +5,7 @@ import { inject } from 'vitest';
 import { createApp } from '../../src/app.factory';
 import { parseEnv } from '../../src/config/env.schema';
 import { DB, REDIS } from '../../src/infra/tokens';
-import type { Db, RedisHandle } from '@app/db';
+import { createScratchDatabase, type Db, type RedisHandle } from '@app/db';
 import { testEnvSource } from './env';
 
 export type TestApp = Awaited<ReturnType<typeof startApp>>;
@@ -18,10 +18,16 @@ export const startApp = async (
   overrides: Readonly<Record<string, string>> = {},
   onQuery?: (sql: string) => void,
 ) => {
+  const { adminUrl, template } = inject('database');
+  const database = await createScratchDatabase(
+    adminUrl,
+    `${template}_${randomBytes(6).toString('hex')}`,
+    template,
+  );
   const parsed = parseEnv({
     ...testEnvSource(),
     NODE_ENV: 'test',
-    DATABASE_URL: inject('databaseUrl'),
+    DATABASE_URL: database.url,
     // Own namespace, so parallel test files never share limiter counters or caches.
     REDIS_KEY_PREFIX: `t_${randomBytes(6).toString('hex')}`,
     // Loopback clients are not the trusted proxy, exactly like a client that reaches api directly.
@@ -41,6 +47,9 @@ export const startApp = async (
     db: app.get<Db>(DB),
     redis,
     port,
-    close: () => app.close(),
+    close: async () => {
+      await app.close();
+      await database.drop();
+    },
   };
 };

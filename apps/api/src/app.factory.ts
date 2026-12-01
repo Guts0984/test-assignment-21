@@ -6,10 +6,11 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { jsonBody, lastResort, noStore, originCheck } from './common/http/middleware';
 import type { InfraOptions } from './infra/infra.module';
+import { RedisIoAdapter } from './modules/realtime/redis-io.adapter';
 import { buildOpenApi } from './openapi';
 
 /** Routes whose body is a byte stream, not JSON. */
-const RAW_BODY_PATHS: readonly string[] = [];
+const RAW_BODY_PATHS: readonly string[] = ['/api/photos'];
 
 /** The whole HTTP application, as the process and the tests both run it. */
 export const createApp = async (options: InfraOptions) => {
@@ -19,6 +20,7 @@ export const createApp = async (options: InfraOptions) => {
     logger: env.NODE_ENV === 'test' ? ['error'] : ['log', 'warn', 'error'],
   });
   app.set('trust proxy', env.EDGE_SUBNET);
+  app.useWebSocketAdapter(new RedisIoAdapter(app, env));
   app.use(
     helmet({
       strictTransportSecurity: env.COOKIE_SECURE,

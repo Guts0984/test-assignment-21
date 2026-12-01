@@ -2,6 +2,7 @@ import {
   createDb,
   createQueues,
   createRedis,
+  createStorage,
   type Db,
   type Queues,
   type RedisHandle,
@@ -16,7 +17,7 @@ import {
 } from '@nestjs/common';
 import type { Env } from '../config/env.schema';
 import { createJobs } from './jobs';
-import { DB, ENV, JOBS, QUERY_OBSERVER, QUEUES, REDIS } from './tokens';
+import { DB, ENV, JOBS, QUERY_OBSERVER, QUEUES, REDIS, STORAGE } from './tokens';
 
 export type InfraOptions = {
   readonly env: Env;
@@ -67,8 +68,18 @@ export class InfraModule implements OnApplicationShutdown {
           inject: [REDIS],
         },
         { provide: JOBS, useFactory: createJobs, inject: [DB, QUEUES] },
+        {
+          provide: STORAGE,
+          useFactory: () =>
+            createStorage({
+              endpoint: env.MINIO_ENDPOINT,
+              bucket: env.MINIO_BUCKET,
+              accessKey: env.MINIO_ROOT_USER,
+              secretKey: env.MINIO_ROOT_PASSWORD,
+            }),
+        },
       ],
-      exports: [ENV, DB, REDIS, JOBS],
+      exports: [ENV, DB, REDIS, JOBS, STORAGE],
     };
   }
 

@@ -1,6 +1,6 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool, type PoolClient } from 'pg';
-import { PrismaClient } from './generated/client';
+import type { PrismaClient } from './generated/client';
 
 export type PoolOptions = {
   readonly connectionString: string;
@@ -31,15 +31,27 @@ export const createDb = ({ connectionString, max, onQuery }: PoolOptions) => {
       observe(client, onQuery);
     });
   }
-  const prisma = new PrismaClient({ adapter: new PrismaPg(pool, { disposeExternalPool: false }) });
+  let prisma: PrismaClient | undefined;
   return {
     pool,
-    prisma,
+    /** Loaded on first use: it costs tens of megabytes that the worker does not need. */
+    get prisma(): PrismaClient {
+      prisma ??= openPrisma(pool);
+      return prisma;
+    },
     close: async () => {
-      await prisma.$disconnect();
+      await prisma?.$disconnect();
       await pool.end();
     },
   } as const;
+};
+
+const openPrisma = (pool: Pool): PrismaClient => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- deliberately lazy
+  const client = require('./generated/client') as typeof import('./generated/client');
+  return new client.PrismaClient({
+    adapter: new PrismaPg(pool, { disposeExternalPool: false }),
+  });
 };
 
 export type Db = ReturnType<typeof createDb>;

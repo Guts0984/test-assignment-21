@@ -5,6 +5,9 @@ import { createScratchDatabase } from '../src/migrations';
 import { createDb, type Db } from '../src/pool';
 import { SEED_POST_COUNT, SEED_USER_COUNT, seedEmail } from '../src/seed/plan';
 import { seed } from '../src/seed/seed';
+import { seedPhotos } from '../src/seed/photos';
+import { createStorage } from '../src/storage';
+import { testStorageOptions } from './env';
 import { counterMismatches } from '../src/sql/counters';
 import { canSeePostsSql } from '../src/sql/visibility';
 import { rows } from '../src/tx';
@@ -61,6 +64,23 @@ describe('seed', () => {
       WHERE NOT ${canSeePostsSql('e.user_id', 'u.id', 'u.is_private')}`;
     expect(await count(hidden)).toBe(0);
   });
+
+  it('adds photos once, each with a processing job and a stored original', async () => {
+    const storage = createStorage(testStorageOptions());
+    await storage.ensureBucket();
+    const emails = Array.from({ length: SEED_USER_COUNT }, (_, i) => seedEmail(i));
+    await seedPhotos(db.pool, storage, emails);
+    const photos = await count('photos');
+    await seedPhotos(db.pool, storage, emails);
+    expect(await count('photos')).toBe(photos);
+    expect(await count(`outbox WHERE kind = 'photo'`)).toBe(photos);
+    expect(await count('(SELECT 1 FROM photos GROUP BY post_id) p')).toBe(SEED_POST_COUNT / 5);
+    const [one] = await rows<{ key: string }>(
+      db.pool,
+      'SELECT original_key AS key FROM photos LIMIT 1',
+    );
+    expect(await storage.size(one!.key)).toBeGreaterThan(1000);
+  }, 60_000);
 
   it('stores a login that works with the documented password', async () => {
     const [row] = await rows<{ password_hash: string }>(

@@ -21,6 +21,10 @@ const limits = {
   RL_COMMENTS_WINDOW_SEC: int(60),
   RL_SEARCH_MAX: int(120),
   RL_SEARCH_WINDOW_SEC: int(60),
+  RL_UPLOADS_MAX: int(30),
+  RL_UPLOADS_WINDOW_SEC: int(60),
+  RL_EXPORTS_MAX: int(3),
+  RL_EXPORTS_WINDOW_SEC: int(3600),
 };
 
 export const envSchema = z.object({
@@ -46,6 +50,12 @@ export const envSchema = z.object({
   COOKIE_SECURE: z.stringbool().default(false),
   ARGON2_MEMORY_KIB: int(19456, 8192),
   ARGON2_TIME: int(2, 2),
+  /** Largest accepted photo. */
+  UPLOAD_MAX_BYTES: int(10_485_760),
+  /** `true` behind nginx: the proxy moves file bytes, the API only authorizes. */
+  MEDIA_ACCEL: z.stringbool().default(false),
+  EXPORT_LINK_SECRET: z.string().min(32),
+  EXPORT_LINK_TTL_SEC: int(300),
   ...limits,
 });
 

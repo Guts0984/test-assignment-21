@@ -1,4 +1,6 @@
-import { createDb, createRedis, type Db, type RedisHandle } from '@app/db';
+import { createDb, createRedis, createStorage, type Db, type RedisHandle } from '@app/db';
+import sharp from 'sharp';
+import { restrictLoaders } from '../modules/photos/domain/decode';
 import {
   Global,
   Inject,
@@ -7,7 +9,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import type { Env } from '../config/env.schema';
-import { DB, ENV, REDIS } from './tokens';
+import { DB, ENV, REDIS, STORAGE } from './tokens';
 
 @Global()
 @Module({})
@@ -18,6 +20,10 @@ export class InfraModule implements OnApplicationShutdown {
   ) {}
 
   static forRoot(env: Env): DynamicModule {
+    // Bounded memory: no operation cache, few threads, only the allowed decoders.
+    sharp.cache(false);
+    sharp.concurrency(env.SHARP_CONCURRENCY);
+    restrictLoaders();
     return {
       module: InfraModule,
       providers: [
@@ -38,8 +44,18 @@ export class InfraModule implements OnApplicationShutdown {
               },
             }),
         },
+        {
+          provide: STORAGE,
+          useFactory: () =>
+            createStorage({
+              endpoint: env.MINIO_ENDPOINT,
+              bucket: env.MINIO_BUCKET,
+              accessKey: env.MINIO_ROOT_USER,
+              secretKey: env.MINIO_ROOT_PASSWORD,
+            }),
+        },
       ],
-      exports: [ENV, DB, REDIS],
+      exports: [ENV, DB, REDIS, STORAGE],
     };
   }
 

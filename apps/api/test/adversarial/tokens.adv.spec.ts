@@ -37,7 +37,7 @@ describe('tokens', () => {
     const swapped = Buffer.from(
       JSON.stringify({
         ...(JSON.parse(Buffer.from(payload!, 'base64url').toString()) as object),
-        sub: '1',
+        sub: String(victim.id + 1),
       }),
     ).toString('base64url');
     for (const token of [wrongKey, expired, unsigned, `${head}.${swapped}.${signature}`, '']) {

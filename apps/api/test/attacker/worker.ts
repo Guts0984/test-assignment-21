@@ -1,9 +1,18 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestApp } from './app';
 import { testEnvSource } from './env';
 
 const WORKER_DIR = join(__dirname, '..', '..', '..', 'worker');
+
+/** The node flags of the worker's start script, so memory is measured as deployed. */
+const startFlags = (): string[] => {
+  const { scripts } = JSON.parse(readFileSync(join(WORKER_DIR, 'package.json'), 'utf8')) as {
+    scripts: { start: string };
+  };
+  return scripts.start.split(' ').slice(1);
+};
 
 /** Real worker processes, as compose runs them, sharing the application's database and Redis. */
 export const workerFarm = (app: TestApp, overrides: Readonly<Record<string, string>> = {}) => {
@@ -12,7 +21,7 @@ export const workerFarm = (app: TestApp, overrides: Readonly<Record<string, stri
 
   const start = async (): Promise<ChildProcess> => {
     // The environment below is the whole one the worker gets, so node is named by path.
-    const child = spawn(process.execPath, ['dist/main.js'], {
+    const child = spawn(process.execPath, startFlags(), {
       cwd: WORKER_DIR,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {

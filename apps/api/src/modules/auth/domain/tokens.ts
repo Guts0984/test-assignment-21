@@ -20,16 +20,16 @@ export const signAccessToken = (
 export const verifyAccessToken = async (
   secret: string,
   token: string,
-): Promise<Session | undefined> => {
+): Promise<(Session & { readonly expiresAtMs: number }) | undefined> => {
   try {
     const { payload } = await jwtVerify(token, key(secret), {
       algorithms: [ALGORITHM],
       requiredClaims: ['sub', 'sid', 'exp'],
     });
     const userId = Number(payload.sub);
-    const { sid } = payload;
+    const { sid, exp = 0 } = payload;
     return Number.isSafeInteger(userId) && typeof sid === 'string'
-      ? { userId, familyId: sid }
+      ? { userId, familyId: sid, expiresAtMs: exp * 1000 }
       : undefined;
   } catch {
     // Any defect (signature, algorithm, expiry, shape) means the same thing: not signed in.

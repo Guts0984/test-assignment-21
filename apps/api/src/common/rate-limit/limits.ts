@@ -58,6 +58,14 @@ export const LIMITS = {
     rule: (env) => rule(env.RL_SEARCH_MAX, env.RL_SEARCH_WINDOW_SEC),
     key: byUser,
   },
+  uploads: {
+    rule: (env) => rule(env.RL_UPLOADS_MAX, env.RL_UPLOADS_WINDOW_SEC),
+    key: byUser,
+  },
+  exports: {
+    rule: (env) => rule(env.RL_EXPORTS_MAX, env.RL_EXPORTS_WINDOW_SEC),
+    key: byUser,
+  },
 } as const satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof LIMITS;

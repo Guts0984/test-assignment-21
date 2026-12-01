@@ -26,6 +26,8 @@ export const updateProfileSchema = z
     name: displayName.optional(),
     bio: text(0, 300).optional(),
     isPrivate: z.boolean().optional(),
+    /** An uploaded, processed photo of purpose `avatar`; `null` removes the avatar. */
+    avatarPhotoId: z.uuid().nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 

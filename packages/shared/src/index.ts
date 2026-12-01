@@ -11,3 +11,6 @@ export * from './schemas/post';
 export * from './search/query';
 export * from './jobs/jobs';
 export * from './schemas/notification';
+export * from './media/photo';
+export * from './realtime/events';
+export * from './schemas/export';
