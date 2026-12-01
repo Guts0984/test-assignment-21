@@ -30,6 +30,5 @@ export const REALTIME_EVENTS = {
 export type RealtimeEvent = keyof typeof REALTIME_EVENTS;
 export type RealtimePayload<E extends RealtimeEvent> = z.infer<(typeof REALTIME_EVENTS)[E]>;
 
-export const SOCKET_PATH = '/socket.io';
 export const userRoom = (id: number): string => `user:${id}`;
 export const socketAdapterKey = (keyPrefix: string): string => `${keyPrefix}:socket.io`;

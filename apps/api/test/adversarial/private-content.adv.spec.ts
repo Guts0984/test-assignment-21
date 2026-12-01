@@ -57,7 +57,7 @@ describe('a private post, attacked by a stranger', () => {
     expect(await feedIds(intruder)).not.toContain(secret);
     expect((await intruder.get(`/api/users/${owner.username}/posts`)).body.items).toEqual([]);
     expect((await intruder.get(`/api/feed/new?since=1`)).body.items).toEqual([]);
-    expect((await intruder.post('/api/feed/visible', { ids: [secret] })).body.ids).toEqual([]);
+    expect((await intruder.post('/api/posts-state', { ids: [secret] })).body.items).toEqual([]);
     const found = await intruder.get(`/api/search/users?q=${owner.username}`);
     expect(JSON.stringify(found.body)).not.toContain('followers only');
   });

@@ -1,7 +1,6 @@
 import { z } from 'zod';
+import { PHOTO_WIDTHS } from '../limits';
 
-/** Widths of the three WebP sizes the worker makes. */
-export const PHOTO_WIDTHS = [360, 720, 1280] as const;
 export type PhotoWidth = (typeof PHOTO_WIDTHS)[number];
 
 export const PHOTO_PURPOSES = ['post', 'avatar'] as const;

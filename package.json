@@ -9,13 +9,15 @@
     "build:libs": "pnpm -r --filter \"./packages/*\" run build",
     "build": "pnpm -r run build",
     "typecheck": "pnpm build:libs && pnpm -r run typecheck",
-    "lint": "pnpm build:libs && eslint . --max-warnings 0 && prettier --check . && node scripts/check-layout.mjs && node scripts/check-readme.mjs",
+    "lint": "pnpm build:libs && eslint . --max-warnings 0 && prettier --check . && pnpm --filter @app/web run lint:fsd && node scripts/check-layout.mjs && node scripts/check-readme.mjs",
     "format": "prettier --write .",
     "test": "pnpm build:libs && pnpm --filter @app/worker build && pnpm -r --workspace-concurrency=1 run test",
     "infra:up": "docker compose up -d --wait postgres redis minio",
     "infra:down": "docker compose down",
     "db:migrate": "node --env-file=.env scripts/run-db.mjs migrate",
-    "db:seed": "node --env-file=.env scripts/run-db.mjs seed"
+    "db:seed": "node --env-file=.env scripts/run-db.mjs seed",
+    "openapi": "pnpm build:libs && pnpm --filter @app/api run build && node --env-file=.env.example apps/api/dist/export-openapi.js apps/web/openapi.json && pnpm --filter @app/web run gen",
+    "check:client": "pnpm openapi && git diff --exit-code -- apps/web/openapi.json apps/web/src/shared/api/schema.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

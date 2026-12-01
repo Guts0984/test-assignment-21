@@ -24,7 +24,7 @@ const surfaces = async (reader: Actor, author: Actor, postId: string) => {
   const [feed, newer, visible, profile, byId, search, notifications] = await Promise.all([
     reader.get('/api/feed?limit=50'),
     reader.get('/api/feed/new'),
-    reader.post('/api/feed/visible', { ids: [postId] }),
+    reader.post('/api/posts-state', { ids: [postId] }),
     reader.get(`/api/users/${author.username}/posts`),
     reader.get(`/api/posts/${postId}`),
     reader.get(`/api/search/users?q=${author.username}`),
@@ -32,7 +32,10 @@ const surfaces = async (reader: Actor, author: Actor, postId: string) => {
   ]);
   const has = (items: { id: string }[] | undefined) => (items ?? []).some((p) => p.id === postId);
   return {
-    feed: has(feed.body.items) || has(newer.body.items) || visible.body.ids.includes(postId),
+    feed:
+      has(feed.body.items) ||
+      has(newer.body.items) ||
+      visible.body.items.some((s: { inFeed: boolean }) => s.inFeed),
     profile: has(profile.body.items),
     byId: byId.status === 200,
     search: search.body.items.some((u: { id: number }) => u.id === author.id),

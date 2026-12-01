@@ -7,6 +7,7 @@ export default tseslint.config(
     ignores: [
       '**/dist/**',
       '**/src/generated/**',
+      'apps/web/src/shared/api/schema.ts',
       '**/.next/**',
       '**/node_modules/**',
       '**/next-env.d.ts',

@@ -51,7 +51,7 @@ describe('feed', () => {
     expect((await reader!.get('/api/feed/new')).body.items).toHaveLength(3);
   });
 
-  it('answers which shown posts are still visible', async () => {
+  it('reports the fresh state of shown posts and leaves out what is hidden', async () => {
     const [reader, a, b] = await actors(app, 3);
     await follow(reader!, a!, b!);
     const fromA = await publish(a!);
@@ -59,8 +59,13 @@ describe('feed', () => {
     const gone = await publish(a!);
     await a!.del(`/api/posts/${gone}`);
     await reader!.del(`/api/users/${b!.id}/follow`);
-    const reply = await reader!.post('/api/feed/visible', { ids: [fromA, fromB, gone, '1'] });
-    expect(reply.body).toEqual({ ids: [fromA] });
+    await b!.put(`/api/posts/${fromA}/like`);
+    const reply = await reader!.post('/api/posts-state', { ids: [fromA, fromB, gone, '1'] });
+    const byId = new Map(reply.body.items.map((s: { id: string }) => [s.id, s]));
+    expect([...byId.keys()].sort()).toEqual([fromA, fromB].sort());
+    expect(byId.get(fromA)).toMatchObject({ likeCount: 1, likedByMe: false, inFeed: true });
+    // Public, so still readable, but the reader unfollowed its author.
+    expect(byId.get(fromB)).toMatchObject({ inFeed: false });
   });
 
   it('shows an empty last page rather than an error', async () => {

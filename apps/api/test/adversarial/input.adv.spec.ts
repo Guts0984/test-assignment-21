@@ -157,7 +157,7 @@ describe('hostile input', () => {
 
   it('refuses oversized and wrong-typed id lists', async () => {
     for (const ids of [[], Array.from({ length: 101 }, () => '1'), [1], 'x', [null]]) {
-      expectCoded(await me.post('/api/feed/visible', { ids }), 400, 'VALIDATION_FAILED');
+      expectCoded(await me.post('/api/posts-state', { ids }), 400, 'VALIDATION_FAILED');
     }
   });
 });

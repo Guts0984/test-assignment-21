@@ -1,11 +1,8 @@
 import { z } from 'zod';
+import { COMMENT_TEXT_MAX, POST_PHOTOS_MAX, POST_TEXT_MAX, STATE_BATCH_MAX } from '../limits';
 import { text } from './common';
 import { pageLimit } from './paging';
 import { userSummarySchema } from './profile';
-
-export const POST_TEXT_MAX = 2200;
-export const POST_PHOTOS_MAX = 4;
-export const COMMENT_TEXT_MAX = 1000;
 
 const INT8_MAX = 9_223_372_036_854_775_807n;
 
@@ -83,10 +80,27 @@ export const newPostsSchema = z.strictObject({
   hasMore: z.boolean(),
 });
 
-export const visiblePostsSchema = z.strictObject({ ids: z.array(bigId).min(1).max(100) });
+export const postStateRequest = z.strictObject({
+  ids: z.array(bigId).min(1).max(STATE_BATCH_MAX),
+});
+
+/** What changes on a post already on screen. Posts the viewer may no longer see are absent. */
+export const postStateSchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: z.string(),
+      likeCount: z.number().int().nonnegative(),
+      commentCount: z.number().int().nonnegative(),
+      likedByMe: z.boolean(),
+      /** Still belongs in the viewer's feed (an unfollowed author's post does not). */
+      inFeed: z.boolean(),
+    }),
+  ),
+});
 
 export type CreatePostInput = z.infer<typeof createPostSchema>;
 export type PostCard = z.infer<typeof postCardSchema>;
 export type PostPage = z.infer<typeof postPageSchema>;
 export type Comment = z.infer<typeof commentSchema>;
 export type LikeState = z.infer<typeof likeStateSchema>;
+export type PostState = z.infer<typeof postStateSchema>['items'][number];

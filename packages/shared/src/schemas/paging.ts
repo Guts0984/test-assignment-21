@@ -1,7 +1,5 @@
 import { z } from 'zod';
-
-export const PAGE_SIZE_DEFAULT = 20;
-export const PAGE_SIZE_MAX = 50;
+import { PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX } from '../limits';
 
 export const pageLimit = z
   .string()

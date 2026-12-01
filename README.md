@@ -19,6 +19,7 @@ pnpm typecheck
 pnpm lint
 pnpm test
 pnpm build
+pnpm check:client  # regenerates the web API client and fails on any difference
 ```
 
 ## Demo logins

@@ -4,30 +4,31 @@ import { ZodResponse } from 'nestjs-zod';
 import { CurrentUser } from '../../common/auth/context';
 import { readCursor } from '../../common/cursor';
 import { PostPageDto, PostPageQuery } from '../posts/dto/posts.dto';
-import { NewPostsDto, NewPostsQuery, VisibleIdsDto, VisiblePostsDto } from './dto/feed.dto';
+import { NewPostsDto, NewPostsQuery, PostStateDto, PostStateRequestDto } from './dto/feed.dto';
 import { FeedService } from './feed.service';
 
 @ApiTags('feed')
-@Controller('api/feed')
+@Controller('api')
 export class FeedController {
   constructor(private readonly feed: FeedService) {}
 
-  @Get()
+  @Get('feed')
   @ZodResponse({ status: 200, type: PostPageDto })
   page(@CurrentUser() viewer: number, @Query() { cursor, limit }: PostPageQuery) {
     return this.feed.page(viewer, readCursor(cursor), limit);
   }
 
-  @Get('new')
+  @Get('feed/new')
   @ZodResponse({ status: 200, type: NewPostsDto })
   newer(@CurrentUser() viewer: number, @Query() { since }: NewPostsQuery) {
     return this.feed.newer(viewer, since);
   }
 
-  @Post('visible')
+  /** A read, sent as POST only because the list of ids does not fit a URL. */
+  @Post('posts-state')
   @HttpCode(200)
-  @ZodResponse({ status: 200, type: VisibleIdsDto })
-  visible(@CurrentUser() viewer: number, @Body() { ids }: VisiblePostsDto) {
-    return this.feed.stillVisible(viewer, ids);
+  @ZodResponse({ status: 200, type: PostStateDto })
+  states(@CurrentUser() viewer: number, @Body() { ids }: PostStateRequestDto) {
+    return this.feed.states(viewer, ids);
   }
 }

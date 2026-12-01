@@ -5,7 +5,7 @@ import { DB } from '../../infra/tokens';
 import { loadCards } from '../posts/repo/cards.repo';
 import { newerThan } from './domain/newer-than';
 import { newerFeedIds, olderFeedIds } from './repo/feed.repo';
-import { visibleFeedIds } from './repo/visible.repo';
+import { postStates } from './repo/visible.repo';
 
 @Injectable()
 export class FeedService {
@@ -28,8 +28,7 @@ export class FeedService {
     };
   }
 
-  /** Which of the posts on screen may still be in this feed. */
-  async stillVisible(viewer: number, ids: readonly string[]) {
-    return { ids: await visibleFeedIds(this.db.pool, viewer, ids) };
+  async states(viewer: number, ids: readonly string[]) {
+    return { items: await postStates(this.db.pool, viewer, ids) };
   }
 }

@@ -10,8 +10,15 @@
     "resolveJsonModule": true,
     "allowJs": false,
     "incremental": false,
-    "plugins": [{ "name": "next" }]
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
-  "include": ["app", "src", "next-env.d.ts", ".next/types/**/*.ts"],
+  "include": ["app", "src", "next-env.d.ts", ".next/types/**/*.ts", "vitest.config.mts"],
   "exclude": ["node_modules"]
 }

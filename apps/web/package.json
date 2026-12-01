@@ -3,19 +3,39 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
+    "dev": "next dev -p 3001",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3001",
+    "gen": "openapi-typescript openapi.json -o src/shared/api/schema.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "lint:fsd": "steiger src",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@app/shared": "workspace:*",
+    "@hookform/resolvers": "~5.2.2",
+    "@tanstack/react-query": "~5.108.4",
+    "@tanstack/react-virtual": "3.14.26",
     "next": "15.5.29",
+    "openapi-fetch": "~0.17.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-hook-form": "~7.92.0",
+    "socket.io-client": "~4.8.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@feature-sliced/steiger-plugin": "~0.5.8",
+    "@tailwindcss/postcss": "~4.3.5",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "jsdom": "~27.4.0",
+    "openapi-typescript": "~7.13.0",
+    "postcss": "^8.5.34",
+    "steiger": "~0.5.13",
+    "tailwindcss": "~4.3.5",
     "vitest": "^4.1.12"
   }
 }

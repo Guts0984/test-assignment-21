@@ -6,3 +6,5 @@ pnpm-lock.yaml
 *.md
 .claude
 **/src/generated
+apps/web/openapi.json
+apps/web/src/shared/api/schema.ts
