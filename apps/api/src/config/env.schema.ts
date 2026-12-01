@@ -1,17 +1,44 @@
 import { z } from 'zod';
 
 const port = z.coerce.number().int().min(1).max(65535);
+const int = (fallback: number, min = 1) => z.coerce.number().int().min(min).default(fallback);
+
+/** Every rate limit: at most `<NAME>_MAX` actions per `<NAME>_WINDOW_SEC`. */
+const limits = {
+  RL_LOGIN_IP_MAX: int(30),
+  RL_LOGIN_IP_WINDOW_SEC: int(60),
+  RL_LOGIN_IP_EMAIL_MAX: int(5),
+  RL_LOGIN_IP_EMAIL_WINDOW_SEC: int(60),
+  RL_REGISTER_IP_MAX: int(10),
+  RL_REGISTER_IP_WINDOW_SEC: int(60),
+  RL_FOLLOWS_MAX: int(60),
+  RL_FOLLOWS_WINDOW_SEC: int(60),
+};
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error']).default('info'),
   API_PORT: port.default(3000),
+  PUBLIC_ORIGIN: z.url().default('http://localhost:8080'),
+  /** The only network whose X-Forwarded-For is believed. */
+  EDGE_SUBNET: z.union([z.cidrv4(), z.cidrv6()]).default('172.31.250.0/24'),
   DATABASE_URL: z.url(),
+  DB_POOL_MAX: int(10),
   REDIS_URL: z.url().default('redis://redis:6379'),
+  REDIS_COMMAND_TIMEOUT_MS: int(50),
+  REDIS_KEY_PREFIX: z.string().min(1).default('feed'),
   MINIO_ENDPOINT: z.url().default('http://minio:9000'),
   MINIO_BUCKET: z.string().min(3).default('feed'),
   MINIO_ROOT_USER: z.string().min(3),
   MINIO_ROOT_PASSWORD: z.string().min(8),
+  JWT_ACCESS_SECRET: z.string().min(32),
+  REFRESH_TOKEN_PEPPER: z.string().min(32),
+  ACCESS_TTL_SEC: int(900),
+  REFRESH_TTL_DAYS: int(30),
+  COOKIE_SECURE: z.stringbool().default(false),
+  ARGON2_MEMORY_KIB: int(19456, 8192),
+  ARGON2_TIME: int(2, 2),
+  ...limits,
 });
 
 export type Env = Readonly<z.infer<typeof envSchema>>;

@@ -1,0 +1,37 @@
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import { AppModule } from './app.module';
+import { jsonBody, lastResort, noStore, originCheck } from './common/http/middleware';
+import type { InfraOptions } from './infra/infra.module';
+import { buildOpenApi } from './openapi';
+
+/** Routes whose body is a byte stream, not JSON. */
+const RAW_BODY_PATHS: readonly string[] = [];
+
+/** The whole HTTP application, as the process and the tests both run it. */
+export const createApp = async (options: InfraOptions) => {
+  const { env } = options;
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(options), {
+    bodyParser: false,
+    logger: env.NODE_ENV === 'test' ? ['error'] : ['log', 'warn', 'error'],
+  });
+  app.set('trust proxy', env.EDGE_SUBNET);
+  app.use(
+    helmet({
+      strictTransportSecurity: env.COOKIE_SECURE,
+      contentSecurityPolicy: {
+        directives: { upgradeInsecureRequests: env.COOKIE_SECURE ? [] : null },
+      },
+    }),
+  );
+  app.enableCors({ origin: [new URL(env.PUBLIC_ORIGIN).origin], credentials: true });
+  app.use(noStore, originCheck(env.PUBLIC_ORIGIN), cookieParser(), jsonBody(RAW_BODY_PATHS));
+  SwaggerModule.setup('docs', app, buildOpenApi(app));
+  app.enableShutdownHooks();
+  await app.init();
+  app.use(lastResort);
+  return app;
+};

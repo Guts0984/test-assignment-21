@@ -176,7 +176,7 @@ Test roots: `U` = colocated `*.spec.ts`; `int/` = `apps/api/test/int/`; `wint/` 
 | G32 | Limits beyond the list | Uploads, export and follows get a limit too (abuse cases); same env pattern |
 | G34 | Official MinIO images are no longer published | Community build `pgsty/minio`, pinned tag |
 | G35 | Toolchain versions | Node 24, pnpm 12, TypeScript 5.9, NestJS 11, Prisma 7, Next 15.5, ESLint 9: the newest lines all peer dependencies accept |
-| G33 | Extra libraries | `@tanstack/react-virtual` (DOM budget), `openapi-typescript`/`openapi-fetch` (generated client), `lighthouse` (P10). No others beyond the stack without a requirement |
+| G33 | Extra libraries | `jose`, `cookie-parser`, `helmet` (sessions and headers), `@tanstack/react-virtual` (DOM budget), `openapi-typescript`/`openapi-fetch` (generated client), `lighthouse` (P10). No others beyond the stack without a requirement |
 
 ## 4. Architecture
 
@@ -424,7 +424,7 @@ O-blocks are hypotheses: the order follows what the baseline shows; a no-gain on
 - [x] Remote available
 - [x] B1 scaffold + CI
 - [x] B2 database
-- [ ] B3 api core I
+- [x] B3 api core I
 - [ ] B4 api core II
 - [ ] B5 outbox, fan-out, notifications
 - [ ] B6 photos, export, realtime
