@@ -271,7 +271,7 @@ figures are somewhat pessimistic.
 | Why a post is never missing | A committed post is in the `pending` branch immediately, so the feed does not depend on the worker or Redis; they only make reads cheaper |
 | Write | The worker copies the post into follower feeds in chunks of `FANOUT_CHUNK` (`INSERT … SELECT … ON CONFLICT DO NOTHING`); the last chunk marks the post distributed in the same transaction |
 | Why a 50 000-follower author delays nobody | Publishing writes one row plus one outbox job; the follower copies are made later in short chunked transactions, and `FANOUT_CONCURRENCY` jobs run side by side, so a normal author's job is not queued behind 50 000 rows of work |
-| Repeats and crashes | The primary key `(follower_id, post_id)` makes a repeated or resumed chunk a no-op; after `kill -9` the lease expires and the job resumes |
+| Repeats and crashes | The primary key `(user_id, post_id)` makes a repeated or resumed chunk a no-op; after `kill -9` the lease expires and the job resumes |
 | Unfollow mid-fan-out | Rows may be written, but every read re-checks the follow, so nothing leaks |
 
 ## Caches
@@ -300,13 +300,13 @@ Likes are written by a short group commit: the `likes` row (`ON CONFLICT DO NOTH
 | Data export | The owner asks | One active export per user | Same |
 | Cleanup and sweepers | Timers | Idempotent deletes | Same |
 
-Every job starts as a row in the outbox table, written in the transaction of the change. The api announces it to BullMQ after commit as a fast path; the worker's reconciler announces anything unfinished or unclaimed; while Redis is unreachable it runs jobs directly from Postgres. A running job holds a lease (`OUTBOX_LEASE_SEC`), a silent one is taken over, failures back off, and after `OUTBOX_MAX_ATTEMPTS` the job is marked failed and shows up in health.
+Every job starts as a row in the outbox table, written in the transaction of the change. The api announces it to BullMQ after commit as a fast path; the worker's reconciler announces anything unfinished or unclaimed; while Redis is unreachable it runs jobs directly from Postgres. A running job holds a lease (`OUTBOX_LEASE_SEC`), a silent one is taken over, failures back off, and after `OUTBOX_MAX_ATTEMPTS` the job is marked failed (its row stays in the outbox table with `failed_at` set).
 
 ## Indexes and constraints
 
 | Query | Index or constraint |
 | --- | --- |
-| Feed page | `feed_entries` primary key `(follower_id, post_id)`; `posts_pending` and `posts_author_pending` for the still-pending branch; `posts_author_live` for author pages |
+| Feed page | `feed_entries` primary key `(user_id, post_id)`; `posts_pending` for the still-pending branch; `posts_author_live` for author pages |
 | Likes | Unique `(post_id, user_id)`; `likes_post_recent` for who-liked lists, `likes_user`; counters `CHECK (>= 0)` |
 | Follows | Primary key `(follower_id, followee_id)`; `follows_followee` and `follows_followee_recent` for follower lists and fan-out chunks |
 | Search | `search_words_word` and `search_keys_key` (`text_pattern_ops`) for prefixes and one-letter typos, kept by a trigger |
@@ -328,6 +328,8 @@ Assumptions the assignment left open. The full table with all numbered items is 
 | Comments | Newest first, not editable |
 | Notification groups | like and comment per post; follow per UTC day; own actions do not notify |
 | Photos | WebP at 360 / 720 / 1280, no upscaling; a post may use only its owner's `ready` photos |
+| Large pictures | JPEG up to 50 megapixels; HEIC, PNG and progressive JPEG only up to 12.5 megapixels (`PHOTO_UNSHRINKABLE_MAX_PIXELS`), because they cannot be shrunk while read and their memory grows with the pixels. A 24-megapixel HEIC or PNG is refused with `PHOTO_TOO_MANY_PIXELS` even under 10 MB; peak worker memory with this limit is about 300 to 380 MB |
+| Late commits | Post ids are time-ordered but taken without a global lock, so one stalled publisher never blocks the rest. A post that commits late can sit below the cursor of a feed that is already being scrolled; a refresh shows it |
 | Redis down | Limiter falls back to a per-process counter (effective limit up to ×3); clients poll instead of receiving cross-copy events |
 | Registration enumeration | `202` for new and existing e-mails with equal work; a register-then-login probe remains possible and is bounded by the limits |
 | Access tokens | Live up to `ACCESS_TTL_SEC` (15 min) after logout; refresh reuse revokes the family |

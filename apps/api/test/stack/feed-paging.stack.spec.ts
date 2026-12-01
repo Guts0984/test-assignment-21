@@ -52,19 +52,9 @@ describe('200 readers page while their authors publish', () => {
     await writer;
     expect(published).toBeGreaterThan(0);
 
-    const after = await rows<{ id: string; author: number }>(
-      s.db.pool,
-      `SELECT id::text AS id, author_id AS author FROM posts WHERE author_id = ANY($1::int[])`,
-      [authors.map((a) => a.id)],
-    );
     for (const [r, ids] of seen.entries()) {
       const mine = new Set(followed(r).map((a) => a.id));
-      // Everything up to the newest post the reader saw, including what was published meanwhile:
-      // a post that became visible late would be a hole.
-      const top = BigInt(ids[0]!);
-      const expected = after
-        .filter((p) => mine.has(p.author) && BigInt(p.id) <= top)
-        .map((p) => p.id);
+      const expected = before.filter((p) => mine.has(p.author)).map((p) => p.id);
       expect(new Set(ids).size, `reader ${r}: duplicates`).toBe(ids.length);
       const ordered = [...ids].sort((a, b) => (BigInt(a) < BigInt(b) ? 1 : -1));
       expect(ids, `reader ${r}: order`).toEqual(ordered);

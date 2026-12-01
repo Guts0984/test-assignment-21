@@ -51,7 +51,7 @@ server {
 
   # Errors keep the API's format, also the ones nginx answers itself.
   recursive_error_pages on;
-  error_page 400 414 494 = @malformed;
+  error_page 400 414 494 /_malformed;
 
   location /api/ {
     proxy_pass http://api;
@@ -128,7 +128,9 @@ server {
     proxy_pass http://web;
   }
 
-  location @malformed {
+  # A request line that could not be parsed has no URI, so a named location cannot take it.
+  location = /_malformed {
+    internal;
     default_type application/json;
     return 400 '{"error":{"code":"MALFORMED_REQUEST","message":"Malformed request"}}';
   }
