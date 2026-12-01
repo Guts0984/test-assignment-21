@@ -6,7 +6,19 @@ const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
 const linuxNote =
   'Built and verified on Linux only. The assignment also asks for macOS (Docker Desktop); ' +
   'macOS was intentionally not targeted or tested, because the reviewer runs Linux.';
-const headings = ['Run', 'Tests', 'Benchmarks', 'Optimization journal', 'Demo logins'];
+const headings = [
+  'Run',
+  'Tests',
+  'Benchmarks',
+  'Optimization journal',
+  'Fan-out',
+  'Caches',
+  'Counters',
+  'Background jobs',
+  'Indexes and constraints',
+  'Decisions',
+  'Demo logins',
+];
 
 const builtin = new Set(['install', 'exec']);
 const problems = [

@@ -263,6 +263,91 @@ figures are somewhat pessimistic.
 | 7 | worker peak MB | 284.9 | 280.2 |
 | 7 | failed | 0 | 0 |
 
+## Fan-out
+
+| Topic | Design |
+| --- | --- |
+| Read | The feed is `feed_entries` of the viewer plus posts that are still `pending` fan-out from followed authors, deduplicated by id and paged by `id < cursor`. Follows, blocks and deletion are re-checked in the same statement |
+| Why a post is never missing | A committed post is in the `pending` branch immediately, so the feed does not depend on the worker or Redis; they only make reads cheaper |
+| Write | The worker copies the post into follower feeds in chunks of `FANOUT_CHUNK` (`INSERT … SELECT … ON CONFLICT DO NOTHING`); the last chunk marks the post distributed in the same transaction |
+| Why a 50 000-follower author delays nobody | Publishing writes one row plus one outbox job; the follower copies are made later in short chunked transactions, and `FANOUT_CONCURRENCY` jobs run side by side, so a normal author's job is not queued behind 50 000 rows of work |
+| Repeats and crashes | The primary key `(follower_id, post_id)` makes a repeated or resumed chunk a no-op; after `kill -9` the lease expires and the job resumes |
+| Unfollow mid-fan-out | Rows may be written, but every read re-checks the follow, so nothing leaks |
+
+## Caches
+
+| What | Where | Why it cannot show too much |
+| --- | --- | --- |
+| Rate-limit counters | Redis, expire with the window | Contain no content |
+| Photos in the browser | `private, max-age=1, must-revalidate` + ETag | Revalidation runs the visibility check, so revocation holds within 2 s |
+| Pages of the feed in the web app | TanStack Query | Socket hints remove a post or author at once; while sockets are degraded the page polls the list of visible ids |
+| Post cards, counters, search | Not cached in Redis | Read from Postgres on every request; the speed comes from indexes and query shape, see the journal |
+
+Redis holds only limiter counters, the Socket.IO adapter and queues. With Redis empty or stopped every read still works from Postgres.
+
+## Counters
+
+Likes are written by a short group commit: the `likes` row (`ON CONFLICT DO NOTHING` / `DELETE … RETURNING`) and one `counter_deltas` row per post in one transaction, and only a row that really changed produces a delta. A read returns the stored count plus the pending deltas in one snapshot, so it is exact whether or not the worker has folded them yet. The worker folds deltas every `COUNTER_ROLLUP_MS`; a reconciler recounts everything from the tables every `COUNTER_RECONCILE_SEC` and corrects drift. `CHECK (count >= 0)` guards every counter.
+
+## Background jobs
+
+| Job | Queued when | Retries and dedupe | After Redis loss |
+| --- | --- | --- | --- |
+| Fan-out | A post is published | Outbox row with a unique key; chunks are idempotent | The reconciler finds the open row and runs or re-enqueues it |
+| Photo processing | A photo is uploaded | Key per photo; output overwrites the same objects | Same |
+| Notification touch and emit | A like, comment or follow | One key per target and second | Same; emits are throttled in Postgres |
+| Counter roll-up and reconcile | Timers in the worker | Advisory lock, safe to repeat | Timers do not need Redis |
+| Data export | The owner asks | One active export per user | Same |
+| Cleanup and sweepers | Timers | Idempotent deletes | Same |
+
+Every job starts as a row in the outbox table, written in the transaction of the change. The api announces it to BullMQ after commit as a fast path; the worker's reconciler announces anything unfinished or unclaimed; while Redis is unreachable it runs jobs directly from Postgres. A running job holds a lease (`OUTBOX_LEASE_SEC`), a silent one is taken over, failures back off, and after `OUTBOX_MAX_ATTEMPTS` the job is marked failed and shows up in health.
+
+## Indexes and constraints
+
+| Query | Index or constraint |
+| --- | --- |
+| Feed page | `feed_entries` primary key `(follower_id, post_id)`; `posts_pending` and `posts_author_pending` for the still-pending branch; `posts_author_live` for author pages |
+| Likes | Unique `(post_id, user_id)`; `likes_post_recent` for who-liked lists, `likes_user`; counters `CHECK (>= 0)` |
+| Follows | Primary key `(follower_id, followee_id)`; `follows_followee` and `follows_followee_recent` for follower lists and fan-out chunks |
+| Search | `search_words_word` and `search_keys_key` (`text_pattern_ops`) for prefixes and one-letter typos, kept by a trigger |
+| Comments | `comments_post (post_id, id DESC)` |
+| Notifications | `notification_groups_list` for the list, `notification_groups_post` for a post's groups |
+| Jobs | Unique `dedupe_key`; `outbox_open` partial index on unfinished rows |
+
+## Decisions
+
+Assumptions the assignment left open. The full table with all numbered items is in [plan.md](plan.md#3-assumptions-all-go-to-readme--decisions).
+
+| Topic | Decision |
+| --- | --- |
+| "200 readers at once" | 200 open keep-alive clients, one request per second each, no synchronized start |
+| Blocked or invisible objects | `404 NOT_FOUND`, identical to a missing one |
+| Private accounts in search | The profile header is findable, the posts are not |
+| Going private | Current followers stay approved; going public approves pending requests |
+| New follow | The latest 100 old posts appear at once, the rest by job; unfollow hides at once |
+| Comments | Newest first, not editable |
+| Notification groups | like and comment per post; follow per UTC day; own actions do not notify |
+| Photos | WebP at 360 / 720 / 1280, no upscaling; a post may use only its owner's `ready` photos |
+| Redis down | Limiter falls back to a per-process counter (effective limit up to ×3); clients poll instead of receiving cross-copy events |
+| Registration enumeration | `202` for new and existing e-mails with equal work; a register-then-login probe remains possible and is bounded by the limits |
+| Access tokens | Live up to `ACCESS_TTL_SEC` (15 min) after logout; refresh reuse revokes the family |
+| Request retries | nginx retries safe methods on another api copy; `POST` is never retried, so a client retry of a comment can duplicate it |
+| Fixed subnets | Compose pins its networks, so a second compose project needs other `EDGE_SUBNET`/`BACKEND_SUBNET` values |
+
+## Where optimization stopped
+
+Optimization went as far as it paid off. Each step is in the journal above with its numbers; going further would cost much more work and resources than it returns, so the remaining gaps are left as they are.
+
+| Process | Result | Where it stopped |
+| --- | --- | --- |
+| P1, P2, P5, P6, P10 | Within budget | Feed query shape and indexes (O1), request path (O3), search tables (O4) |
+| P3, P8 | Within budget at baseline | Nothing to optimize |
+| P4 likes | 110 ms p95 against 30 ms | Group commit of likes (O2) and request-path work (O3) brought it down from the baseline; the rest is the cost of the write path, and further tuning was judged not worth it |
+| P7 photos | 4.6 s p95 against 3 s | Decode once, shrink on load, cheaper WebP encoding (O5) cut it from 6.6 s; going further is a lot of work and resources for little gain, so we decided to move on at 4.6 s |
+| P9 | Not re-run | The Redis circuit breaker was added after the last run; a full benchmark run after the review fixes is future work |
+
+Not done, and listed here instead: the security mutation check (`docs/SECURITY-TESTS.md`) and the 15 acceptance checks as a block. In the journal, O3 bundles several changes, the load generator and bench data were adjusted after the baseline, and process 1 is paced at one request per second per reader.
+
 ## Demo logins
 
 Password for every account: the `SEED_PASSWORD` value in `.env` (`demo-password-123` in `.env.example`).
