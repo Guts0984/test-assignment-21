@@ -1,6 +1,7 @@
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
 import { sendFailure } from './error.filter';
 import { fail } from './fail';
+import { originAllowed } from './origin';
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const JSON_LIMIT = '64kb';
@@ -37,13 +38,13 @@ export const jsonBody =
 
 /** CSRF defence beside SameSite=Lax: a browser always names the origin of a cross-site write. */
 export const originCheck =
-  (allowed: string): RequestHandler =>
+  (publicOrigin: string): RequestHandler =>
   (request, response, next) => {
-    const { origin } = request.headers;
+    const { origin, host } = request.headers;
     const crossSite = request.headers['sec-fetch-site'] === 'cross-site';
     if (
       !SAFE_METHODS.has(request.method) &&
-      (crossSite || (origin !== undefined && origin !== new URL(allowed).origin))
+      (crossSite || !originAllowed(origin, host, publicOrigin))
     ) {
       sendFailure(response, fail('FORBIDDEN', 'Origin not allowed'));
       return;

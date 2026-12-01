@@ -1,7 +1,7 @@
 import { STATE_BATCH_MAX } from '@app/shared/limits';
 import type { QueryClient } from '@tanstack/react-query';
 import { removeEverywhere, removeFromFeed, updatePost } from '@/entities/post';
-import { likeMutationKey } from '@/features/like-post/@x/realtime';
+import { likedSince, likeMutationKey } from '@/features/like-post/@x/realtime';
 import { api, unwrap } from '@/shared/api';
 
 const batches = <T>(items: readonly T[], size: number): T[][] =>
@@ -15,13 +15,15 @@ const batches = <T>(items: readonly T[], size: number): T[][] =>
  */
 export const syncPostState = async (client: QueryClient, ids: readonly string[]): Promise<void> => {
   for (const batch of batches(ids, STATE_BATCH_MAX)) {
+    const askedAt = performance.now();
     const { items } = await unwrap(api.POST('/api/posts-state', { body: { ids: batch } }));
     const visible = new Map(items.map((state) => [state.id, state]));
     removeEverywhere(client, new Set(batch.filter((id) => !visible.has(id))));
     removeFromFeed(client, new Set(items.filter((s) => !s.inFeed).map((s) => s.id)));
     for (const { id, inFeed: _, ...counters } of items) {
-      // A like still on its way knows better than this answer.
-      if (client.isMutating({ mutationKey: likeMutationKey(id) }) > 0) continue;
+      // A like on its way, or made after the question, knows better than this answer.
+      const tapping = client.isMutating({ mutationKey: likeMutationKey(id) }) > 0;
+      if (tapping || likedSince(id, askedAt)) continue;
       updatePost(client, id, (post) =>
         post.likeCount === counters.likeCount &&
         post.commentCount === counters.commentCount &&

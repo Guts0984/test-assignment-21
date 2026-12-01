@@ -1,5 +1,20 @@
 name: ${COMPOSE_PROJECT_NAME:-social-feed}
 
+# Inside the compose network services are reached by name; `.env` holds the localhost
+# addresses that tests and local runs use.
+x-app-environment: &app-environment
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  REDIS_URL: redis://redis:6379
+  MINIO_ENDPOINT: http://minio:9000
+  # Interpolated, so that the test stack's overrides reach the containers too.
+  PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
+  EDGE_SUBNET: ${EDGE_SUBNET}
+
+x-image: &image
+  context: .
+  dockerfile: infra/docker/Dockerfile
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -11,6 +26,7 @@ services:
       - '127.0.0.1:${POSTGRES_HOST_PORT}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    networks: [backend]
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 2s
@@ -24,6 +40,7 @@ services:
       ['redis-server', '--save', '', '--appendonly', 'no', '--maxmemory-policy', 'noeviction']
     ports:
       - '127.0.0.1:${REDIS_HOST_PORT}:6379'
+    networks: [backend]
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 2s
@@ -40,11 +57,99 @@ services:
       - '127.0.0.1:${MINIO_HOST_PORT}:9000'
     volumes:
       - minio-data:/data
+    networks: [backend, edge]
     healthcheck:
       test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9000/minio/health/live']
       interval: 2s
       timeout: 3s
       retries: 30
+
+  migrate:
+    build: { <<: *image, target: migrate }
+    env_file: .env
+    environment: *app-environment
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    networks: [backend]
+
+  api:
+    build: { <<: *image, target: api }
+    env_file: .env
+    environment:
+      <<: *app-environment
+      MEDIA_ACCEL: 'true'
+    deploy:
+      replicas: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    networks: [backend, edge]
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+process.env.API_PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    build: { <<: *image, target: worker }
+    env_file: .env
+    environment: *app-environment
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    networks: [backend]
+    restart: unless-stopped
+
+  web:
+    build: { <<: *image, target: web }
+    environment:
+      API_INTERNAL_URL: http://nginx:8080
+    networks: [edge]
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  nginx:
+    image: nginx:1.29-alpine
+    environment:
+      API_PORT: ${API_PORT}
+      WEB_PORT: ${WEB_PORT}
+      UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES}
+    volumes:
+      - ./infra/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro,z
+    ports:
+      - '${NGINX_PORT}:8080'
+    # Only on the edge network, so the API always sees it from the trusted subnet.
+    networks: [edge]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/api/health']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+networks:
+  backend: {}
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET}
 
 volumes:
   postgres-data:

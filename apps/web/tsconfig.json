@@ -19,6 +19,14 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["app", "src", "next-env.d.ts", ".next/types/**/*.ts", "vitest.config.mts"],
+  "include": [
+    "app",
+    "src",
+    "e2e",
+    "next-env.d.ts",
+    ".next/types/**/*.ts",
+    "vitest.config.mts",
+    "playwright.config.ts"
+  ],
   "exclude": ["node_modules"]
 }

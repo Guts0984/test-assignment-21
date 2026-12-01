@@ -26,5 +26,10 @@
   "devDependencies": {
     "@types/pg": "^8.23.1",
     "vitest": "^4.1.12"
-  }
+  },
+  "files": [
+    "dist",
+    "prisma",
+    "prisma.config.ts"
+  ]
 }

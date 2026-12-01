@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Actor } from './actors';
+import type { Client } from './client';
 import type { TestApp } from './app';
 
 /** High limits for tests that are about something else than limits. */
@@ -19,12 +20,12 @@ export const publish = async (author: Actor, text = 'hello', photoIds: string[] 
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
 
-export const feedIds = async (reader: Actor, query = ''): Promise<string[]> =>
+export const feedIds = async (reader: Client, query = ''): Promise<string[]> =>
   ids((await reader.get(`/api/feed${query}`)).body.items);
 
 /** Follows the cursor to the end, the way infinite scrolling does. */
 export const scrollAll = async (
-  reader: Actor,
+  reader: Client,
   path: string,
   limit: number,
   between?: (page: number) => Promise<unknown>,

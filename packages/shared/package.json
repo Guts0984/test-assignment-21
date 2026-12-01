@@ -28,5 +28,8 @@
       "types": "./dist/forms.d.ts",
       "default": "./dist/forms.js"
     }
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }

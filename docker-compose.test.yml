@@ -1,0 +1,10 @@
+# Override for the cross-stack and e2e suites: two workers, and room for one test machine to
+# create its accounts. Every other limit stays as in `.env`.
+services:
+  api:
+    environment:
+      RL_REGISTER_IP_MAX: '100000'
+      RL_LOGIN_IP_MAX: '100000'
+  worker:
+    deploy:
+      replicas: 2

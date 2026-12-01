@@ -1,1 +1,1 @@
-export { likeMutationKey } from '../model/like';
+export { likedSince, likeMutationKey } from '../model/like';

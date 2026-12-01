@@ -34,3 +34,37 @@ jobs:
       - name: Infra logs on failure
         if: failure()
         run: docker compose logs --tail 60
+
+  compose:
+    # A clean runner is the "empty machine": no images, no volumes, no build cache.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: The documented first run, with no other manual step
+        run: cp .env.example .env && docker compose up --build --detach --wait
+      - name: Smoke test through nginx
+        run: node --env-file=.env scripts/smoke.mjs
+      - name: Stop the demo stack
+        run: docker compose down --volumes
+      - run: pnpm install --frozen-lockfile
+      - name: Start the test stack
+        run: pnpm stack:up
+      - name: Cross-stack suite
+        run: pnpm test:stack
+      - run: pnpm --filter @app/web exec playwright install --with-deps chromium
+      - name: End-to-end journeys, three times over, no retries
+        run: pnpm e2e --repeat-each=3
+      - name: Stack logs on failure
+        if: failure()
+        run: node scripts/stack.mjs logs
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-traces
+          path: apps/web/test-results

@@ -9,7 +9,8 @@
     "gen": "openapi-typescript openapi.json -o src/shared/api/schema.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint:fsd": "steiger src",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@app/shared": "workspace:*",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@feature-sliced/steiger-plugin": "~0.5.8",
+    "@playwright/test": "1.65.0",
     "@tailwindcss/postcss": "~4.3.5",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",

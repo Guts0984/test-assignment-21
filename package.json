@@ -17,7 +17,12 @@
     "db:migrate": "node --env-file=.env scripts/run-db.mjs migrate",
     "db:seed": "node --env-file=.env scripts/run-db.mjs seed",
     "openapi": "pnpm build:libs && pnpm --filter @app/api run build && node --env-file=.env.example apps/api/dist/export-openapi.js apps/web/openapi.json && pnpm --filter @app/web run gen",
-    "check:client": "pnpm openapi && git diff --exit-code -- apps/web/openapi.json apps/web/src/shared/api/schema.ts"
+    "check:client": "pnpm openapi && git diff --exit-code -- apps/web/openapi.json apps/web/src/shared/api/schema.ts",
+    "smoke": "node --env-file=.env scripts/smoke.mjs",
+    "stack:up": "node scripts/stack.mjs up",
+    "stack:down": "node scripts/stack.mjs down",
+    "e2e": "pnpm --filter @app/web run e2e",
+    "test:stack": "pnpm build:libs && pnpm --filter @app/api run test:stack"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

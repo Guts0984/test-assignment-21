@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updatePost } from '@/entities/post';
 import { api, unwrap, type PostCard } from '@/shared/api';
 import { formatNumber } from '@/shared/lib';
-import { likeMutationKey, withLike } from '../model/like';
+import { likeMutationKey, markLiked, withLike } from '../model/like';
 
 export const LikeButton = ({ post }: { readonly post: PostCard }) => {
   const client = useQueryClient();
@@ -22,6 +22,7 @@ export const LikeButton = ({ post }: { readonly post: PostCard }) => {
       );
     },
     onMutate: (liked) => {
+      markLiked(post.id);
       updatePost(client, post.id, (p) => withLike(p, liked));
     },
     onSuccess: (state) => {
@@ -32,6 +33,9 @@ export const LikeButton = ({ post }: { readonly post: PostCard }) => {
         likedByMe: state.liked,
         likeCount: state.likeCount,
       }));
+    },
+    onSettled: () => {
+      markLiked(post.id);
     },
     onError: (_, liked) => {
       updatePost(client, post.id, (p) => withLike(p, !liked));

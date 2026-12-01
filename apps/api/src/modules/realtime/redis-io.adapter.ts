@@ -5,7 +5,7 @@ import { createAdapter } from '@socket.io/redis-adapter';
 import { Redis } from 'ioredis';
 import type { Server, ServerOptions } from 'socket.io';
 import type { Env } from '../../config/env.schema';
-import { originAllowed } from './domain/handshake';
+import { originAllowed } from '../../common/http/origin';
 
 const ADAPTER_COMMANDS = [
   'publish',
@@ -59,7 +59,8 @@ export class RedisIoAdapter extends IoAdapter {
       serveClient: false,
       maxHttpBufferSize: 1024,
       allowRequest: (request, decide) => {
-        decide(null, originAllowed(request.headers.origin, this.env.PUBLIC_ORIGIN));
+        const { origin, host } = request.headers;
+        decide(null, originAllowed(origin, host, this.env.PUBLIC_ORIGIN));
       },
     };
     const server = super.createIOServer(port, settings) as Server;

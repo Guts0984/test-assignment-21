@@ -6,7 +6,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:stack": "vitest run -c vitest.stack.config.mts"
   },
   "dependencies": {
     "@app/db": "workspace:*",
@@ -42,5 +43,8 @@
     "unplugin-swc": "^2.0.0",
     "vitest": "^4.1.12",
     "yauzl": "^3.4.0"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }
