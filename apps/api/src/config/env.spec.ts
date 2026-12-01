@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { parseEnv } from './env.schema';
+
+const valid = {
+  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+  MINIO_ROOT_USER: 'user',
+  MINIO_ROOT_PASSWORD: 'password1',
+};
+
+describe('api env', () => {
+  it('applies non-sensitive defaults and freezes the result', () => {
+    const result = parseEnv(valid);
+    expect(result.ok && result.env.API_PORT).toBe(3000);
+    expect(result.ok && Object.isFrozen(result.env)).toBe(true);
+  });
+
+  it.each(['DATABASE_URL', 'MINIO_ROOT_USER', 'MINIO_ROOT_PASSWORD'])(
+    'requires the secret %s',
+    (name) => {
+      const result = parseEnv({ ...valid, [name]: undefined });
+      expect(!result.ok && result.problems.join()).toContain(name);
+    },
+  );
+
+  it.each(['', '0', '65536', 'abc', '3000.5'])('rejects API_PORT=%j', (API_PORT) => {
+    expect(parseEnv({ ...valid, API_PORT }).ok).toBe(false);
+  });
+
+  it('never echoes a rejected value', () => {
+    const result = parseEnv({ ...valid, MINIO_ROOT_PASSWORD: 'hunter2' });
+    expect(!result.ok && result.problems.join()).not.toContain('hunter2');
+  });
+});
