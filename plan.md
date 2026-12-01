@@ -423,7 +423,8 @@ Revised during B10 (agreed with the submitter): the fixed list O1–O10 is dropp
 - [x] B8 web II
 - [x] B9 full stack, cross-stack, e2e
 - [x] B10 bench + baseline
-- [ ] O: optimization commits (listed here as they land)
+- [x] O1 feed query (P1, P2)
+- [ ] O: further optimization commits (listed here as they land)
 - [ ] Z README + acceptance
 
 | Acceptance | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |

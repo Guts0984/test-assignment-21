@@ -123,6 +123,32 @@ figures are somewhat pessimistic.
 | 10 | most DOM nodes | — | 258 |
 | 10 | requests caused by Back | — | 0 |
 
+### O1 — Feed pages (processes 1 and 2)
+
+- **Bottleneck:** every page, first or deep, read the reader's whole history and sorted it to
+  return 20 posts.
+- **How it was found:** `EXPLAIN (ANALYZE, BUFFERS)` on the bench data, a reader with 10,015 feed
+  entries: `Index Scan ... rows=10015`, `HashAggregate rows=10015`, `Buffers: shared hit=30098`,
+  34 ms of database time per page. At 200 pages per second that is more than the stack's 4 CPUs.
+- **Change:** each of the two sources (distributed entries, pending posts) now walks an index
+  newest first and stops after one page (`ORDER BY ... DESC LIMIT` inside each branch). The cursor
+  became a plain range (`post_id < $2`) that the primary key can seek to. Pending posts got a
+  partial index on `(id DESC)` (migration `0003`), replacing the per-author one, which was probed
+  once per followed account. After: 0.76 ms, 82 buffers.
+- **Cost:** one index replaced another, so writes cost the same. Memory and freshness are
+  unchanged. The query repeats the order and limit in each branch, which is slightly longer.
+
+<!-- journal: before=baseline after=o1-feed processes=1,2 -->
+
+| # | Figure | Before | After |
+| --- | --- | --- | --- |
+| 1 | p50 / p95 ms, result | 2076.2 / 2511.4 / FAIL | 5.5 / 9.2 / PASS |
+| 1 | paced requests | 2106 | 5994 |
+| 1 | no think time pages per second | 109 | 461 |
+| 2 | p50 / p95 ms, result | 1405.5 / 3104.1 / FAIL | 5.3 / 21.1 / PASS |
+| 2 | posts repeated across pages | 0 | 0 |
+| 2 | pages 46-50 p95 ms | 2241.5 | 7 |
+
 ## Demo logins
 
 Password for every account: the `SEED_PASSWORD` value in `.env` (`demo-password-123` in `.env.example`).
