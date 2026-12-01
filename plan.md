@@ -429,7 +429,7 @@ O-blocks are hypotheses: the order follows what the baseline shows; a no-gain on
 - [x] B5 outbox, fan-out, notifications
 - [x] B6 photos, export, realtime
 - [x] B7 web I
-- [ ] B8 web II
+- [x] B8 web II
 - [ ] B9 full stack, cross-stack, e2e
 - [ ] B10 bench + baseline
 - [ ] O1 feed
