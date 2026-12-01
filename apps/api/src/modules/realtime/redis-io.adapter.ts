@@ -7,6 +7,8 @@ import type { Server, ServerOptions } from 'socket.io';
 import type { Env } from '../../config/env.schema';
 import { originAllowed } from '../../common/http/origin';
 
+const MAX_WAITING = 500;
+
 const ADAPTER_COMMANDS = [
   'publish',
   'subscribe',
@@ -20,10 +22,21 @@ const ADAPTER_COMMANDS = [
  * closing would be an unhandled rejection. Local sockets still get every message.
  */
 const tolerant = (redis: Redis): Redis => {
+  // Against a hung server nothing is ever answered, so sent commands pile up in ioredis. Past
+  // this many waiting, further messages are dropped; clients are told to poll anyway.
+  let waiting = 0;
   for (const name of ADAPTER_COMMANDS) {
     const send = redis[name].bind(redis) as (...args: unknown[]) => Promise<unknown>;
     Object.assign(redis, {
-      [name]: (...args: unknown[]) => send(...args).catch(() => 0),
+      [name]: (...args: unknown[]) => {
+        if (waiting >= MAX_WAITING) return Promise.resolve(0);
+        waiting += 1;
+        return send(...args)
+          .catch(() => 0)
+          .finally(() => {
+            waiting -= 1;
+          });
+      },
     });
   }
   redis.on('error', () => {

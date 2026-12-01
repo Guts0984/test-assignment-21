@@ -10,6 +10,9 @@ export const redisProxy = async () => {
   const open = new Set<Socket>();
   let server: Server | undefined;
   let port = 0;
+  // While hung, bytes are held back instead of forwarded: the server looks alive but silent.
+  let hung = false;
+  let held: (() => void)[] = [];
 
   const start = async () => {
     if (server) return;
@@ -25,7 +28,11 @@ export const redisProxy = async () => {
           open.delete(from);
           to.destroy();
         });
-        from.pipe(to);
+        from.on('data', (chunk: Buffer) => {
+          const forward = () => to.write(chunk);
+          if (hung) held.push(forward);
+          else forward();
+        });
       }
     });
     await new Promise<void>((resolve) => server?.listen(port, '127.0.0.1', resolve));
@@ -35,6 +42,7 @@ export const redisProxy = async () => {
   const stop = async () => {
     const closing = server;
     server = undefined;
+    held = [];
     for (const socket of open) socket.destroy();
     if (!closing) return;
     await new Promise<void>((resolve) => {
@@ -44,6 +52,15 @@ export const redisProxy = async () => {
     });
   };
 
+  /** Keeps connections open and forwards nothing, like a paused container. */
+  const hang = () => {
+    hung = true;
+  };
+  const resume = () => {
+    hung = false;
+    for (const forward of held.splice(0)) forward();
+  };
+
   await start();
-  return { url: `redis://127.0.0.1:${port}`, start, stop };
+  return { url: `redis://127.0.0.1:${port}`, start, stop, hang, resume };
 };

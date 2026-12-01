@@ -1,4 +1,5 @@
 import { Redis } from 'ioredis';
+import { createBreaker } from './breaker';
 
 export type RedisOptions = {
   readonly url: string;
@@ -11,7 +12,14 @@ export type RedisOptions = {
  * Redis is only an accelerator, so every call goes through `attempt`: it fails fast while the
  * server is away and hands the caller `undefined` to take the slow path.
  */
+const BREAKER_OPEN_MS = 1_000;
+const BREAKER_FAILURE_LIMIT = 5;
+
+const isTimeout = (error: unknown): boolean =>
+  error instanceof Error && /timed? ?out/i.test(error.message);
+
 export const createRedis = (options: RedisOptions) => {
+  const breaker = createBreaker({ openMs: BREAKER_OPEN_MS, failureLimit: BREAKER_FAILURE_LIMIT });
   const client = new Redis(options.url, {
     commandTimeout: options.commandTimeoutMs,
     keyPrefix: `${options.keyPrefix}:`,
@@ -33,17 +41,39 @@ export const createRedis = (options: RedisOptions) => {
       connection.emit('degraded');
     });
   }
+  /**
+   * A hung server accepts commands and never answers, so the connection still says 'ready'.
+   * The breaker makes only one request per period pay the timeout; the rest skip Redis.
+   */
+  const guard = async <T>(work: () => Promise<T>): Promise<T | undefined> => {
+    const ticket = breaker.enter();
+    if (ticket === undefined) return undefined;
+    try {
+      const result = await work();
+      breaker.succeed(ticket);
+      return result;
+    } catch (error) {
+      breaker.fail(ticket, isTimeout(error));
+      options.onError(error);
+      return undefined;
+    }
+  };
+  const attempt = <T>(work: (redis: Redis) => Promise<T>): Promise<T | undefined> =>
+    client.status === 'ready' ? guard(() => work(client)) : Promise.resolve(undefined);
+  // Nothing else sends a command once the breaker is open, so without a probe a quiet process
+  // would never notice that Redis is back.
+  const probe = setInterval(() => {
+    if (breaker.isOpen()) void attempt((redis) => redis.ping());
+  }, BREAKER_OPEN_MS);
+  probe.unref();
   return {
     client,
-    attempt: async <T>(work: (redis: Redis) => Promise<T>): Promise<T | undefined> => {
-      if (client.status !== 'ready') return undefined;
-      try {
-        return await work(client);
-      } catch (error) {
-        options.onError(error);
-        return undefined;
-      }
-    },
+    attempt,
+    guard,
+    /** The connections are up and the server has not recently failed to answer. */
+    healthy: () => client.status === 'ready' && bull.status === 'ready' && !breaker.isOpen(),
+    /** Realtime cannot be relied on: clients should poll. */
+    degraded: () => client.status !== 'ready' || breaker.isOpen(),
     ready: () =>
       new Promise<void>((resolve) => {
         if (client.status === 'ready') resolve();
@@ -55,6 +85,7 @@ export const createRedis = (options: RedisOptions) => {
       }),
     bull,
     close: () => {
+      clearInterval(probe);
       client.disconnect();
       bull.disconnect();
     },

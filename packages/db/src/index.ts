@@ -6,5 +6,6 @@ export * from './tx';
 export type { Prisma } from './generated/client';
 export * from './jobs/outbox';
 export * from './jobs/queues';
+export * from './breaker';
 export * from './redis';
 export * from './storage';

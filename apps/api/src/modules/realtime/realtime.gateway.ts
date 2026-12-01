@@ -47,9 +47,9 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnMo
       } satisfies SessionData);
       next();
     });
-    this.degraded = this.redis.client.status !== 'ready';
+    this.degraded = this.redis.degraded();
     this.watch = setInterval(() => {
-      const degraded = this.redis.client.status !== 'ready';
+      const degraded = this.redis.degraded();
       if (degraded === this.degraded) return;
       this.degraded = degraded;
       // Only this copy's own sockets: the others hear it from their own copy.

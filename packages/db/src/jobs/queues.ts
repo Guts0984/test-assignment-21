@@ -36,34 +36,39 @@ export const createQueues = (redis: RedisHandle, keyPrefix: string) => {
         return [name, queue] as const;
       }),
     ));
+  // BullMQ keeps a command for a hung server waiting for ever, so only one add may wait at a time.
+  let pending = false;
+  const settle = () => {
+    pending = false;
+  };
   return {
     /** `false`: Redis did not take the jobs. */
     announce: async (jobs: readonly JobRef[]): Promise<boolean> => {
       if (jobs.length === 0) return true;
-      if (redis.bull.status !== 'ready') return false;
+      if (pending || !redis.healthy()) return false;
       const byQueue = Map.groupBy(jobs, (job) => QUEUE_FOR[job.kind]);
-      try {
-        await within(
-          Promise.all(
-            Array.from(byQueue, async ([name, list]) => {
-              await open()
-                .get(name)
-                ?.addBulk(
-                  list.map((job) => ({
-                    name: job.kind,
-                    data: { outboxId: job.id },
-                    opts: { jobId: jobId(job), removeOnComplete: true, removeOnFail: true },
-                  })),
-                );
-            }),
-          ),
-          ADD_TIMEOUT_MS,
+      const added = await redis.guard(async () => {
+        pending = true;
+        const adding = Promise.all(
+          Array.from(byQueue, async ([name, list]) => {
+            await open()
+              .get(name)
+              ?.addBulk(
+                list.map((job) => ({
+                  name: job.kind,
+                  data: { outboxId: job.id },
+                  opts: { jobId: jobId(job), removeOnComplete: true, removeOnFail: true },
+                })),
+              );
+          }),
         );
+        // Cleared by the add itself, not by the timeout: a hung add is still held by BullMQ.
+        adding.then(settle, settle);
+        await within(adding, ADD_TIMEOUT_MS);
         return true;
-      } catch {
-        // Same as an unreachable Redis: the caller keeps the rows for later.
-        return false;
-      }
+      });
+      // `undefined`: the breaker refused or the add failed; the caller keeps the rows for later.
+      return added === true;
     },
     close: async () => {
       await Promise.all(

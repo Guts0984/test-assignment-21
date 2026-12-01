@@ -110,7 +110,7 @@ export class OutboxService implements OnApplicationBootstrap, OnApplicationShutd
     const queues = createQueues(this.redis, env.REDIS_KEY_PREFIX);
     const direct = createDirectRunner(run, env.FANOUT_CONCURRENCY);
     const reconcile = async () => {
-      const redisUp = this.redis.bull.status === 'ready';
+      const redisUp = this.redis.healthy();
       const limit = redisUp ? DISPATCH_BATCH : direct.room();
       if (limit === 0) return;
       const due = await takeDue(db.pool, env.OUTBOX_REDISPATCH_MS, limit);

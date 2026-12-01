@@ -18,7 +18,7 @@ export const createEmitter = (redis: RedisHandle, keyPrefix: string) => {
     event: E,
     payload: RealtimePayload<E>,
   ): void => {
-    if (userIds.length === 0 || redis.client.status !== 'ready') return;
+    if (userIds.length === 0 || redis.degraded()) return;
     emitter.to(userIds.map(userRoom)).emit(event, payload);
   };
 };
