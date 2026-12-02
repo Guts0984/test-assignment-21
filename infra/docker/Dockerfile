@@ -55,7 +55,8 @@ COPY --from=build --chown=node:node /out/worker ./
 CMD ["node", "--max-old-space-size=128", "--max-semi-space-size=2", "dist/main.js"]
 
 FROM runtime AS web
-ENV HOSTNAME=0.0.0.0 PORT=3001
+# Idle connections outlive nginx's (60 s), so nginx never reuses one that is being closed.
+ENV HOSTNAME=0.0.0.0 PORT=3001 KEEP_ALIVE_TIMEOUT=75000
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static

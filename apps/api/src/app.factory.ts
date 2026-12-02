@@ -9,6 +9,13 @@ import type { InfraOptions } from './infra/infra.module';
 import { RedisIoAdapter } from './modules/realtime/redis-io.adapter';
 import { buildOpenApi } from './openapi';
 
+/**
+ * Longer than nginx keeps an idle connection (60 s), so that nginx is the side that closes it.
+ * Otherwise nginx sends a request down a connection this process is just closing, and a POST,
+ * which is never sent twice, fails.
+ */
+const KEEP_ALIVE_MS = 75_000;
+
 /** Routes whose body is a byte stream, not JSON. */
 const RAW_BODY_PATHS: readonly string[] = ['/api/photos'];
 
@@ -30,6 +37,9 @@ export const createApp = async (options: InfraOptions) => {
   SwaggerModule.setup('docs', app, buildOpenApi(app));
   app.enableShutdownHooks();
   await app.init();
+  const server = app.getHttpServer();
+  server.keepAliveTimeout = KEEP_ALIVE_MS;
+  server.headersTimeout = KEEP_ALIVE_MS + 1_000;
   app.use(lastResort);
   return app;
 };
