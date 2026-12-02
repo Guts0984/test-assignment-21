@@ -21,6 +21,7 @@ import { p10 } from './processes/p10-web';
 import { exitCode, table, type Result } from './report/report';
 import { settle } from './settle';
 import { createStack } from './stack';
+import { coolDown, throttledMs } from './thermal';
 import { planCpus } from './topology';
 
 const PROCESSES = [p01, p02, p03, p04, p05, p06, p07, p08, p09, p10];
@@ -101,7 +102,17 @@ const main = async (): Promise<number> => {
     for (const [i, run] of PROCESSES.entries()) {
       if (wanted && !wanted.includes(i + 1)) continue;
       log(`process ${i + 1}…`);
-      const measured = settle(context).then(() => run(context));
+      const measured = settle(context)
+        .then(coolDown)
+        .then(async () => {
+          const before = throttledMs();
+          const result = await run(context);
+          const after = throttledMs();
+          if (before === undefined || after === undefined) return result;
+          // A laptop that slows its CPU down makes a figure a lower bound, so it is recorded.
+          const details = { ...result.details, 'CPU throttled by heat ms': after - before };
+          return { ...result, details };
+        });
       const result = await measured.catch((error: unknown): Result => ({
         id: String(i + 1),
         name: 'did not finish',

@@ -55,7 +55,13 @@ describe('export', () => {
     expect(reply.bytes).toHaveLength(done.sizeBytes);
     const files = await unzip(reply.bytes);
     expect([...files.keys()].sort()).toEqual(
-      ['comments.jsonl', 'likes.jsonl', `photos/${photo.id}`, 'posts.jsonl', 'profile.json'].sort(),
+      [
+        'comments.jsonl',
+        'likes.jsonl',
+        `photos/${photo.id}.jpg`,
+        'posts.jsonl',
+        'profile.json',
+      ].sort(),
     );
     expect(lines(files.get('posts.jsonl')).map((p) => p['id'])).toEqual(mine);
     expect(lines(files.get('comments.jsonl'))).toEqual([
@@ -64,7 +70,7 @@ describe('export', () => {
     expect(lines(files.get('likes.jsonl'))).toEqual([
       { postId: theirs, likedAt: expect.any(String) },
     ]);
-    expect(files.get(`photos/${photo.id}`)?.equals(original)).toBe(true);
+    expect(files.get(`photos/${photo.id}.jpg`)?.equals(original)).toBe(true);
     const everything = [...files.values()].map((f) => f.toString()).join();
     expect(everything).not.toMatch(/FOREIGN|deleted-text|argon2/);
     expect(JSON.parse(files.get('profile.json')!.toString()).email).toBe(me!.email);

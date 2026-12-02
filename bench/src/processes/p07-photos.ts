@@ -7,6 +7,7 @@ import { parse, send } from '../load/http';
 import { round, summary } from '../load/stats';
 import { restartWorker, watchWorkerMemory } from '../memory';
 import type { Result } from '../report/report';
+import { coolDown } from '../thermal';
 import { drained } from './shared';
 
 const UPLOADS = 20;
@@ -75,6 +76,8 @@ export const p07 = async (context: Context): Promise<Result> => {
   await restartWorker(context.stack);
   // One upload first, so that the workers' code and connections are warm.
   await uploadAndWait(context, DATA.crowdFirst + 100, photo);
+  // Making the test photo is heavy work of the load generator, on the same cooling.
+  await coolDown();
   const memory = await watchWorkerMemory(context.stack);
   const runs = await Promise.all(
     Array.from({ length: UPLOADS }, (_, i) => uploadAndWait(context, DATA.crowdFirst + i, photo)),

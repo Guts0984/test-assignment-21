@@ -4,6 +4,7 @@ import type { RedisHandle } from '../redis';
 import type { JobRef } from './outbox';
 
 const ADD_TIMEOUT_MS = 500;
+const MAX_WAITING_ADDS = 100;
 
 export const bullPrefix = (keyPrefix: string): string => `${keyPrefix}:bull`;
 
@@ -36,19 +37,19 @@ export const createQueues = (redis: RedisHandle, keyPrefix: string) => {
         return [name, queue] as const;
       }),
     ));
-  // BullMQ keeps a command for a hung server waiting for ever, so only one add may wait at a time.
-  let pending = false;
+  // BullMQ keeps a command for a hung server waiting for ever, so the number waiting is bounded.
+  let waiting = 0;
   const settle = () => {
-    pending = false;
+    waiting -= 1;
   };
   return {
     /** `false`: Redis did not take the jobs. */
     announce: async (jobs: readonly JobRef[]): Promise<boolean> => {
       if (jobs.length === 0) return true;
-      if (pending || !redis.healthy()) return false;
+      if (waiting >= MAX_WAITING_ADDS || !redis.healthy()) return false;
       const byQueue = Map.groupBy(jobs, (job) => QUEUE_FOR[job.kind]);
       const added = await redis.guard(async () => {
-        pending = true;
+        waiting += 1;
         const adding = Promise.all(
           Array.from(byQueue, async ([name, list]) => {
             await open()

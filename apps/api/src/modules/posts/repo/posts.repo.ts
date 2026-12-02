@@ -48,6 +48,12 @@ export const createPost = async (
 ): Promise<Result<string, 'photos_unavailable'>> => {
   try {
     return await jobs.transaction(async (tx, emit) => {
+      // Taking the post id waits for other publishers (see migration 0008): a stalled one must
+      // delay the rest by seconds at most, so both waits are bounded for this transaction only.
+      await tx.query(
+        `SELECT set_config('lock_timeout', '2s', true),
+                set_config('idle_in_transaction_session_timeout', '2s', true)`,
+      );
       const [post] = await rows<{ id: string }>(
         tx,
         'INSERT INTO posts (author_id, text) VALUES ($1, $2) RETURNING id',

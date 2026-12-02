@@ -40,22 +40,23 @@ export const claim = async (
   leaseSec: number,
   maxAttempts = Number.MAX_SAFE_INTEGER,
 ): Promise<ClaimedJob | undefined> => {
-  const exhausted = await db.query(
-    `UPDATE outbox SET failed_at = clock_timestamp(), lease_until = NULL,
-       last_error = coalesce(last_error, 'the worker died while running this job')
-     WHERE id = $1 AND attempts >= $2::bigint AND ${OPEN}`,
-    [id, maxAttempts],
-  );
-  if (exhausted.rowCount) return undefined;
-  const [job] = await rows<ClaimedJob>(
+  const [row] = await rows<ClaimedJob & { exhausted: boolean }>(
     db,
-    `UPDATE outbox SET attempts = attempts + 1,
-       lease_until = clock_timestamp() + make_interval(secs => $2)
+    `UPDATE outbox SET
+       attempts = CASE WHEN attempts >= $3::bigint THEN attempts ELSE attempts + 1 END,
+       lease_until = CASE WHEN attempts < $3::bigint
+                          THEN clock_timestamp() + make_interval(secs => $2) END,
+       failed_at = CASE WHEN attempts >= $3::bigint THEN clock_timestamp() END,
+       last_error = CASE WHEN attempts >= $3::bigint
+                         THEN coalesce(last_error, 'the worker died while running this job')
+                         ELSE last_error END
      WHERE id = $1 AND ${OPEN}
-     RETURNING id::text, kind, attempts, payload`,
-    [id, leaseSec],
+     RETURNING id::text, kind, attempts, payload, failed_at IS NOT NULL AS exhausted`,
+    [id, leaseSec, maxAttempts],
   );
-  return job;
+  if (!row || row.exhausted) return undefined;
+  const { id: jobId, kind, attempts, payload } = row;
+  return { id: jobId, kind, attempts, payload };
 };
 
 /** Extends the lease. `false`: somebody else owns the job now and this run must stop. */

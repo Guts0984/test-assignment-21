@@ -11,7 +11,7 @@ import { drained, publishPost, timing } from './shared';
 
 const LIKES = 10_000;
 const DURATION_MS = 60_000;
-const MIN_GAP_MS = 950;
+const MIN_GAP_MS = 1_000;
 
 export const p05 = async (context: Context): Promise<Result> => {
   await drained(context);

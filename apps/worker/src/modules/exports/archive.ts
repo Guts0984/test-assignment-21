@@ -4,6 +4,12 @@ import { pipeline } from 'node:stream/promises';
 import { ZipFile } from 'yazl';
 import { COMMENTS, keyset, LIKES, PHOTOS, POSTS, PROFILE } from './rows';
 
+const EXTENSIONS: Readonly<Record<string, string>> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/heic': '.heic',
+};
+
 const LINES_PER_CHUNK = 500;
 
 /** One JSON document per line, produced as the zip writer asks for it. */
@@ -53,8 +59,9 @@ export const writeArchive = async (
   table('likes.jsonl', LIKES);
   const start = '00000000-0000-0000-0000-000000000000';
   for await (const photo of keyset<PhotoRow>(db, PHOTOS, userId, start, onBatch)) {
+    const extension = EXTENSIONS[(await storage.type(photo.originalKey)) ?? ''] ?? '';
     // Already compressed formats are stored as they are.
-    zip.addReadStreamLazy(`photos/${photo.id}`, { compress: false }, (open) => {
+    zip.addReadStreamLazy(`photos/${photo.id}${extension}`, { compress: false }, (open) => {
       storage.get(photo.originalKey).then(
         (stream) => {
           open(null, stream);

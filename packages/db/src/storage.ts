@@ -42,6 +42,10 @@ export const createStorage = (options: StorageOptions) => {
     },
     get: (key: string): Promise<Readable> => client.getObject(bucket, key),
     size: async (key: string): Promise<number> => (await client.statObject(bucket, key)).size,
+    type: async (key: string): Promise<string | undefined> => {
+      const { metaData } = await client.statObject(bucket, key);
+      return (metaData as Record<string, string | undefined>)['content-type'];
+    },
     remove: async (keys: readonly string[]): Promise<void> => {
       if (keys.length > 0) await client.removeObjects(bucket, [...keys]);
     },

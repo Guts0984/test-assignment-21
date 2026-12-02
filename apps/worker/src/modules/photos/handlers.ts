@@ -5,8 +5,8 @@ import type { Emit } from '../realtime/emitter';
 import sharp from 'sharp';
 import { createGate, type Gate } from './domain/gate';
 import { readHeader } from './domain/header';
-import type { Rendered } from './domain/render';
-import { photoWeight, pixelLimit } from './domain/weight';
+import { render as renderHere, type Rendered } from './domain/render';
+import { isShrinkable, photoWeight, pixelLimit } from './domain/weight';
 import { renderInThread } from './run-in-thread';
 
 type Pending = { ownerId: number; originalKey: string };
@@ -54,8 +54,14 @@ const render = async (file: Buffer, deps: PhotoDeps, gate: Gate): Promise<Render
   if (!header) return { error: 'PHOTO_UNREADABLE' };
   const limit = pixelLimit(header, deps.maxPixels, deps.maxUnshrinkablePixels);
   if (header.pixels > limit) return { error: 'PHOTO_TOO_MANY_PIXELS' };
+  // A baseline JPEG is shrunk while it is read: cheap, and sharp already works off the event
+  // loop, so a thread would only add its own memory. The rest decode whole, and HEIC does so
+  // synchronously in wasm: those go to a thread of their own.
   return gate.run(photoWeight(header, deps.concurrency), () =>
-    renderInThread({ file, maxPixels: limit, sharpThreads: sharp.concurrency() }),
+    isShrinkable(header)
+      ? // A decoder that throws means a broken file: retrying cannot repair it.
+        renderHere(file, limit).catch((): Rendered => ({ error: 'PHOTO_UNREADABLE' }))
+      : renderInThread({ file, maxPixels: limit, sharpThreads: sharp.concurrency() }),
   );
 };
 

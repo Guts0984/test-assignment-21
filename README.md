@@ -329,7 +329,7 @@ Assumptions the assignment left open. The full table with all numbered items is 
 | Notification groups | like and comment per post; follow per UTC day; own actions do not notify |
 | Photos | WebP at 360 / 720 / 1280, no upscaling; a post may use only its owner's `ready` photos |
 | Large pictures | JPEG up to 50 megapixels; HEIC, PNG and progressive JPEG only up to 12.5 megapixels (`PHOTO_UNSHRINKABLE_MAX_PIXELS`), because they cannot be shrunk while read and their memory grows with the pixels. A 24-megapixel HEIC or PNG is refused with `PHOTO_TOO_MANY_PIXELS` even under 10 MB; peak worker memory with this limit is about 300 to 380 MB |
-| Late commits | Post ids are time-ordered but taken without a global lock, so one stalled publisher never blocks the rest. A post that commits late can sit below the cursor of a feed that is already being scrolled; a refresh shows it |
+| Late commits | Post ids are time-ordered and taken under a short publish lock that lasts until the commit, so a post can never commit below the cursor of a feed that is being scrolled (no gaps). The publish transaction is a few statements; if a publisher stalls, the others wait at most 2 s and then get a retryable 503, and the stalled transaction is ended after 2 s |
 | Redis down | Limiter falls back to a per-process counter (effective limit up to ×3); clients poll instead of receiving cross-copy events |
 | Registration enumeration | `202` for new and existing e-mails with equal work; a register-then-login probe remains possible and is bounded by the limits |
 | Access tokens | Live up to `ACCESS_TTL_SEC` (15 min) after logout; refresh reuse revokes the family |
