@@ -311,6 +311,24 @@ figures are somewhat pessimistic.
 | 8 | worker peak MB | 127.1 | 128.8 |
 | 8 | export p50 ms | 817.2 | 4663 |
 
+### O9 — Shorter like window (process 4): no gain, reverted
+
+- **Idea:** collect likes for 3 ms instead of 8 (`LIKE_BATCH_MS`); alone it lowered the median from 14 to 11 ms.
+- **Result:** in a full run process 4 got no better at p95, so the setting is back at 8 ms. This run also contains O7 and O8, which is where their figures come from.
+
+<!-- journal: before=o6-likes after=o9-like-window processes=4,9 -->
+
+| # | Figure | Before | After |
+| --- | --- | --- | --- |
+| 4 | p50 / p95 ms, result | 15.3 / 32.9 / FAIL | 16.7 / 43.6 / FAIL |
+| 4 | kill -9 of an api copy p95 ms | 488.4 | 871.1 |
+| 4 | steady failed | 0 | 0 |
+| 4 | counter exact after ms | 25.9 | 26 |
+| 9 | p50 / p95 ms, result | 13.2 / 40.9 / FAIL | 12.5 / 48.2 / FAIL |
+| 9 | failed or wrong answers in the whole run | 0 | 0 |
+| 9 | feed recovered p95 ms | 57.7 | 67.4 |
+| 9 | likes recovered p95 ms | 108.5 | 116.9 |
+
 ## Fan-out
 
 | Topic | Design |
@@ -388,19 +406,25 @@ Assumptions the assignment left open. The full table with all numbered items is 
 | Hung Redis | The first requests wait for one command timeout before the breaker opens, so single likes can take longer than usual |
 | Fixed subnets | Compose pins its networks, so a second compose project needs other `EDGE_SUBNET`/`BACKEND_SUBNET` values |
 
-## Where optimization stopped
+## Budgets
 
-Optimization went as far as it paid off. Each step is in the journal above with its numbers; going further would cost much more work and resources than it returns, so the remaining gaps are left as they are.
+State after the last full runs (CPU turbo off and no heat throttling, so that the clock is steady). Processes 1–3, 5–8 and 10 are from the O9 run, which differs from the shipped settings only in the like window.
 
-| Process | Result | Where it stopped |
-| --- | --- | --- |
-| P1, P2, P5, P6, P10 | Within budget | Feed query shape and indexes (O1), request path (O3), search tables (O4) |
-| P3, P8 | Within budget at baseline | Nothing to optimize |
-| P4 likes | 110 ms p95 against 30 ms | Group commit of likes (O2) and request-path work (O3) brought it down from the baseline; the rest is the cost of the write path, and further tuning was judged not worth it |
-| P7 photos | 4.6 s p95 against 3 s | Decode once, shrink on load, cheaper WebP encoding (O5) cut it from 6.6 s; going further is a lot of work and resources for little gain, so we decided to move on at 4.6 s |
-| P9 | Not re-run | The Redis circuit breaker was added after the last run; a full benchmark run after the review fixes is future work |
+| Process | p95 | Budget | Result |
+| --- | --- | --- | --- |
+| 1, 2 feed | 8.9 / 14.4 ms | 50 ms | pass |
+| 3 fan-out | 317 ms | 1 s | pass |
+| 4 likes | 32.9 ms, 488 ms during the kill (O6 run) | 30 ms | **miss** |
+| 5 notifications | 1 group, 1,004.6 ms smallest gap | 1 group, 1 s | pass |
+| 6 search | 23.8 ms | 30 ms | pass |
+| 7 photos | 2.5 s, 282 MB | 3 s, 300 MB | pass for baseline JPEG |
+| 8 export | feed grows 10.8 %, 129 MB | 20 %, 200 MB | pass |
+| 9 Redis loss | feed 40.9 ms without Redis, no wrong answer; afterwards feed 57.7 and likes 108.5 ms (O6 run) | 200 ms; then 50 and 30 ms | **miss** after recovery |
+| 10 web | Lighthouse 98, 164 KB, 258 nodes | 90, 170 KB, 1,500 | pass |
 
-Not done, and listed here instead: the security mutation check (`docs/SECURITY-TESTS.md`) and the 15 acceptance checks as a block. In the journal, O3 bundles several changes, the load generator and bench data were adjusted after the baseline, and process 1 is paced at one request per second per reader.
+In process 9 the feed and like loads run together, and the feed is already over 50 ms before Redis is touched, so the limit there is CPU rather than the recovery.
+
+Not done: the security mutation check and the 15 acceptance checks as a block. In the journal, O3 bundles several changes, the load generator and bench data were adjusted after the baseline, and process 1 is paced at one request per second per reader.
 
 ## Demo logins
 
