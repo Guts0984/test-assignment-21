@@ -119,7 +119,7 @@ Test roots: `U` = colocated `*.spec.ts`; `int/` = `apps/api/test/int/`; `wint/` 
 | A13 | Lighthouse ≥ 90, JS ≤ 170 KB, DOM ≤ 1 500 | O9 | `bench/p10-web.ts` |
 | A14 | Private post by id, comments, search, photo link, export → refused | B9 | `adv/private-content.adv.spec.ts` |
 | A15 | README matches behavior and bench numbers | Z | `scripts/check-readme.mjs`, `scripts/check-journal.mjs` |
-| N1 | Deviation note on Linux in README (exact sentence) | B1 | `scripts/check-readme.mjs` |
+| N1 | What was and was not run on macOS is in the README | B1, dev20 | README "Platforms"; `scripts/check-readme.mjs` |
 | N2 | No 500 / stack / SQL ever returned | B3 | `adv/input.adv.spec.ts` |
 | N3 | Mutation check | Z | `docs/SECURITY-TESTS.md` |
 
@@ -127,7 +127,7 @@ Test roots: `U` = colocated `*.spec.ts`; `int/` = `apps/api/test/int/`; `wint/` 
 
 | ID | Conflict | Resolution |
 | --- | --- | --- |
-| V1 | Assignment: Linux **and** macOS for launch, tests, acceptance 1–2. Prompt/CLAUDE.md: Linux only | Linux only, by explicit instruction of the assignment's submitter. The one place where the assignment does not win. README carries the exact sentence |
+| V1 | Assignment: Linux **and** macOS for launch, tests, acceptance 1–2. The first version was Linux only | Withdrawn on 2026-12-02: the reviewer runs macOS. Measured on Docker Desktop for Linux; macOS itself is unverified and the README says so |
 | V2 | Prompt commit plan says "CI-green on both OSes" | Contradicts V1 in the same prompt; Linux only |
 | V3 | Assignment budgets refer to Docker Desktop 4 CPU / 8 GB; this host is native Linux with 8 threads, 19 GB | Here "CPU" = logical CPU. The host (i5-1155G7) has 1 chip, 4 cores, 8 threads; threads 4–7 are siblings of 0–3. Bench stack pinned to threads 0–3 (`cpuset`, one per core), memory limits sum to ≤ 8 GB. Load generator on 4–7: separate logical CPUs but the **same physical cores**, so it takes some speed from the stack. The bench prints the CPU layout; CPU ids come from the detected topology, not hard-coded |
 | V4 | CLAUDE.md: jobs are re-enqueued **after** Redis returns. Assignment: without Redis everything works, only slower | Assignment wins: with Redis down the worker runs outbox rows directly from Postgres (`SKIP LOCKED`); BullMQ is only the fast path |

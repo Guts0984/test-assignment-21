@@ -3,9 +3,6 @@ import { readFileSync } from 'node:fs';
 const readme = readFileSync('README.md', 'utf8');
 const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
 
-const linuxNote =
-  'Built and verified on Linux only. The assignment also asks for macOS (Docker Desktop); ' +
-  'macOS was intentionally not targeted or tested, because the reviewer runs Linux.';
 const headings = [
   'Run',
   'Tests',
@@ -17,12 +14,12 @@ const headings = [
   'Background jobs',
   'Indexes and constraints',
   'Decisions',
+  'Platforms',
   'Demo logins',
 ];
 
 const builtin = new Set(['install', 'exec']);
 const problems = [
-  ...(readme.replace(/\s+/g, ' ').includes(linuxNote) ? [] : ['the Linux-only note is missing']),
   ...headings.filter((h) => !readme.includes(`\n## ${h}\n`)).map((h) => `missing section: ${h}`),
   ...[...readme.matchAll(/`pnpm ([a-z][a-z0-9:-]*)/g)]
     .map((m) => m[1])

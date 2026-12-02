@@ -10,8 +10,8 @@ Log every conflict in plan.md → "Deviations".
 ## Language
 Only ASSIGNMENT.md is Russian. Code, comments, commits, plan.md, README, docs, tests, error codes/messages: English. Web UI: the Russian strings the assignment quotes, Russian copy elsewhere, correct plural forms.
 
-## Linux only
-No macOS work of any kind (CI, setup, scripts, tests), even though the assignment mentions macOS: the reviewer runs Linux. Logged in plan.md → Deviations and stated in the README.
+## Platforms
+The assignment wants Linux and macOS (Docker Desktop, 4 CPUs, 8 GB). The author has no Mac: check on Docker Engine and on Docker Desktop for Linux, use nothing that only works on Linux without a fallback, and say in the README what was not run on macOS.
 
 ## Stack
 Fixed by the assignment: Postgres 16 + Prisma (raw SQL for locks, constraints, special indexes, heavy queries), Redis 7 (Socket.IO adapter, caches, limiter counters), BullMQ, NestJS + `@nestjs/swagger` + `@nestjs/websockets`, Next.js 15 App Router + React 19 + TanStack Query + React Hook Form + Tailwind, MinIO, Vitest, Playwright, docker compose (`postgres`, `redis`, `api` ×3, `nginx`, `worker`, `web`, `minio`). Defaults where silent: pnpm workspaces, TypeScript strict. Add nothing the assignment does not need.

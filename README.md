@@ -1,12 +1,12 @@
 # Social feed
 
-> Built and verified on Linux only. The assignment also asks for macOS (Docker Desktop); macOS was intentionally not targeted or tested, because the reviewer runs Linux.
+> Built and tested on Linux, with Docker Engine and with Docker Desktop. It has not been run on macOS by the author: see [Platforms](#platforms).
 
 Results against the budgets, with the two that are missed, are under [Budgets](#budgets). The plan, assumptions and deviations are in [plan.md](plan.md).
 
 ## Run
 
-Requirements: Linux, Docker with Compose v2.
+Requirements: Docker with Compose v2 (Docker Engine 25 or newer, or Docker Desktop).
 
 ```bash
 cp .env.example .env
@@ -425,6 +425,12 @@ State after the last full runs (CPU turbo off and no heat throttling, so that th
 In process 9 the feed and like loads run together, and the feed is already over 50 ms before Redis is touched, so the limit there is CPU rather than the recovery.
 
 Not done: the security mutation check and the 15 acceptance checks as a block. In the journal, O3 bundles several changes, the load generator and bench data were adjusted after the baseline, and process 1 is paced at one request per second per reader.
+
+## Platforms
+
+The containers are Linux everywhere, but Docker Desktop runs them in a virtual machine: requests pass its port forwarding, and every commit waits for its virtual disk. The benchmark figures before O10 come from Docker Engine on Linux and do not carry over. O10 was measured on Docker Desktop for Linux limited to 4 CPUs and 8 GB.
+
+Not checked on macOS: the test suites. Most integration and adversarial tests give every client its own loopback address (`127.x.y.z`), which Linux accepts and macOS does not, so they are expected to fail there. `pnpm bench` runs there without pinning (`taskset`) and without waiting for the CPU to cool.
 
 ## Demo logins
 
