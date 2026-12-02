@@ -284,7 +284,7 @@ figures are somewhat pessimistic.
 - **How it was found:** CPU counters of the containers during the run, and the queued and finished times of each job.
 - **Change:** the API streams an upload to storage with one presigned PUT instead of buffering and hashing 5 MB parts; WebP effort 0; the allocator returns large buffers at once; ordinary JPEGs need no thread.
 - **Cost:** about 7 % larger files than with effort 2. The parts were measured together. The after figures are from the run of O9.
-- **Limit:** the figure is for baseline JPEG. HEIC is slower: 20 pictures of 12 megapixels took 33 to 49 s and up to 380 MB before this change, and have not been measured since.
+- **HEIC:** decoded natively since then. Outside the benchmark, on the demo stack with the CPU turbo off, 20 pictures of 12 megapixels were ready in 12.7 s with a sampled worker peak of 281 MB (33 to 49 s and up to 380 MB with the wasm decoder). That is still over the 3 s the process asks for; the benchmark measures JPEG.
 
 <!-- journal: before=o5-photos after=o9-like-window processes=7 -->
 
@@ -394,7 +394,7 @@ Assumptions the assignment left open. The full table with all numbered items is 
 | Comments | Newest first, not editable |
 | Notification groups | like and comment per post; follow per UTC day; own actions do not notify |
 | Photos | WebP at 360 / 720 / 1280, no upscaling; a post may use only its owner's `ready` photos |
-| Large pictures | JPEG up to 50 megapixels; HEIC, PNG and progressive JPEG only up to 12.5 megapixels (`PHOTO_UNSHRINKABLE_MAX_PIXELS`), because they cannot be shrunk while read and their memory grows with the pixels. A 24-megapixel HEIC or PNG is refused with `PHOTO_TOO_MANY_PIXELS` even under 10 MB; peak worker memory with this limit is about 300 to 380 MB |
+| Large pictures | JPEG up to 50 megapixels; HEIC up to 25 (`PHOTO_HEIC_MAX_PIXELS`, decoded by libheif in a process of its own); PNG and progressive JPEG up to 12.5 (`PHOTO_UNSHRINKABLE_MAX_PIXELS`), because they must be decoded whole. Larger ones are refused with `PHOTO_TOO_MANY_PIXELS` even under 10 MB, so a 48-megapixel HEIC is refused. Outside the worker image HEIC falls back to the wasm decoder and its 12.5-megapixel limit |
 | Late commits | Post ids are time-ordered and taken under a short publish lock that lasts until the commit, so a post can never commit below the cursor of a feed that is being scrolled (no gaps). The publish transaction is a few statements; if a publisher stalls, the others wait at most 2 s and then get a retryable 503, and the stalled transaction is ended after 2 s |
 | Redis down | Limiter falls back to a per-process counter (effective limit up to ×3); clients poll instead of receiving cross-copy events |
 | Registration enumeration | `202` for new and existing e-mails with equal work; a register-then-login probe remains possible and is bounded by the limits |
@@ -417,7 +417,7 @@ State after the last full runs (CPU turbo off and no heat throttling, so that th
 | 4 likes | 32.9 ms, 488 ms during the kill (O6 run) | 30 ms | **miss** |
 | 5 notifications | 1 group, 1,004.6 ms smallest gap | 1 group, 1 s | pass |
 | 6 search | 23.8 ms | 30 ms | pass |
-| 7 photos | 2.5 s, 282 MB | 3 s, 300 MB | pass for baseline JPEG |
+| 7 photos | 2.5 s, 282 MB | 3 s, 300 MB | pass for baseline JPEG; 12 MP HEIC takes 12.7 s (see O7) |
 | 8 export | feed grows 10.8 %, 129 MB | 20 %, 200 MB | pass |
 | 9 Redis loss | feed 40.9 ms without Redis, no wrong answer; afterwards feed 57.7 and likes 108.5 ms (O6 run) | 200 ms; then 50 and 30 ms | **miss** after recovery |
 | 10 web | Lighthouse 98, 164 KB, 258 nodes | 90, 170 KB, 1,500 | pass |

@@ -7,6 +7,7 @@ import { createGate, type Gate } from './domain/gate';
 import { readHeader } from './domain/header';
 import { render as renderHere, type Rendered } from './domain/render';
 import { isShrinkable, photoWeight, pixelLimit } from './domain/weight';
+import { hasNativeHeic, heicToJpeg } from './native-heic';
 import { renderInThread } from './run-in-thread';
 
 type Pending = { ownerId: number; originalKey: string };
@@ -18,6 +19,8 @@ export type PhotoDeps = {
   readonly maxPixels: number;
   /** Lower limit for pictures that cannot be shrunk while read (HEIC, PNG, progressive JPEG). */
   readonly maxUnshrinkablePixels: number;
+  /** The limit for HEIC where the native decoder is installed. */
+  readonly maxHeicPixels: number;
   /** Photos that run in parallel; a heavy photo takes all of them. */
   readonly concurrency: number;
 };
@@ -52,6 +55,19 @@ const render = async (file: Buffer, deps: PhotoDeps, gate: Gate): Promise<Render
   // A header that cannot be read means a broken file: retrying cannot repair it.
   const header = await readHeader(file).catch(() => undefined);
   if (!header) return { error: 'PHOTO_UNREADABLE' };
+  const native = header.kind === 'heic' && hasNativeHeic;
+  const small = header.pixels <= deps.maxUnshrinkablePixels;
+  if (native) {
+    if (header.pixels > deps.maxHeicPixels) return { error: 'PHOTO_TOO_MANY_PIXELS' };
+    // Two ordinary ones fit into the memory budget together, a large one runs alone.
+    return gate.run(small ? deps.concurrency / 2 : deps.concurrency, async () => {
+      try {
+        return await renderHere(await heicToJpeg(file), deps.maxHeicPixels, true);
+      } catch {
+        return { error: 'PHOTO_UNREADABLE' } as const;
+      }
+    });
+  }
   const limit = pixelLimit(header, deps.maxPixels, deps.maxUnshrinkablePixels);
   if (header.pixels > limit) return { error: 'PHOTO_TOO_MANY_PIXELS' };
   // A baseline JPEG is shrunk while it is read: cheap, and sharp already works off the event

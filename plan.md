@@ -435,7 +435,7 @@ Revised during B10 (agreed with the submitter): the fixed list O1–O10 is dropp
 - [x] O8 exports rest between batches (P8 passes)
 - [x] O9 shorter like window: no gain, reverted
 - [ ] P4 (33 ms; 488 ms during the kill) and P9 (after Redis returns) over budget, see README "Budgets"
-- [ ] HEIC, and PNG and progressive JPEG over 12.5 MP: refused above it, HEIC slow and over 300 MB
+- [x] HEIC decoded natively: 24 MP accepted, 20 × 12 MP in 12.7 s and 281 MB (budget 3 s missed); over 25 MP, and PNG and progressive JPEG over 12.5 MP, are refused
 - [ ] Z README + acceptance: README done; the mutation check and the 15 acceptance checks were skipped by the submitter's decision
 
 The acceptance results below are therefore not filled in.

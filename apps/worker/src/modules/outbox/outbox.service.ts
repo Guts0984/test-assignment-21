@@ -78,6 +78,7 @@ export class OutboxService implements OnApplicationBootstrap, OnApplicationShutd
           emit,
           maxPixels: env.UPLOAD_MAX_PIXELS,
           maxUnshrinkablePixels: env.PHOTO_UNSHRINKABLE_MAX_PIXELS,
+          maxHeicPixels: env.PHOTO_HEIC_MAX_PIXELS,
           concurrency: env.PHOTO_CONCURRENCY,
         }),
         export: exportArchive({

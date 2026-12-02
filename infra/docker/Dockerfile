@@ -42,6 +42,10 @@ ENV NODE_COMPILE_CACHE=/tmp/node-compile-cache
 CMD ["node", "dist/main.js"]
 
 FROM runtime AS worker
+# Native HEIC decoder: faster than the wasm one and its memory ends with its process.
+USER root
+RUN apt-get update -qq && apt-get install -qq -y --no-install-recommends libheif-examples >/dev/null && rm -rf /var/lib/apt/lists/*
+USER node
 # Fewer allocator arenas: image work would otherwise keep much more memory resident.
 # Large buffers are mapped on their own and handed back as soon as they are freed.
 ENV MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=262144

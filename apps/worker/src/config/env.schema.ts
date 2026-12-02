@@ -27,6 +27,7 @@ export const envSchema = z.object({
   UPLOAD_MAX_PIXELS: int(50_000_000),
   /** Lower limit for HEIC, PNG and progressive JPEG, which cannot be shrunk while read. */
   PHOTO_UNSHRINKABLE_MAX_PIXELS: int(12_500_000),
+  PHOTO_HEIC_MAX_PIXELS: int(25_000_000),
   PHOTO_CONCURRENCY: int(3),
   SHARP_CONCURRENCY: int(1),
   EXPORT_CONCURRENCY: int(1),
