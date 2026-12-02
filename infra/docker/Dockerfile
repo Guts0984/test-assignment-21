@@ -39,6 +39,10 @@ WORKDIR /app
 COPY --from=build --chown=node:node /out/api ./
 # Compiled code is kept in the container: a copy that comes back starts with less work.
 ENV NODE_COMPILE_CACHE=/tmp/node-compile-cache
+# Name lookups share this pool, half of it at most. While Redis is stopped its name does not exist,
+# and Docker Desktop takes seconds to say so: with the default of 4, reconnecting to Redis kept new
+# connections to Postgres waiting behind those lookups.
+ENV UV_THREADPOOL_SIZE=16
 CMD ["node", "dist/main.js"]
 
 FROM runtime AS worker
@@ -49,6 +53,8 @@ USER node
 # Fewer allocator arenas: image work would otherwise keep much more memory resident.
 # Large buffers are mapped on their own and handed back as soon as they are freed.
 ENV MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=262144
+# See the API above.
+ENV UV_THREADPOOL_SIZE=16
 WORKDIR /app
 COPY --from=build --chown=node:node /out/worker ./
 # The same flags as the worker's start script.
