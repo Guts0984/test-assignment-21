@@ -10,11 +10,17 @@ export type LikeOp = { readonly userId: number; readonly postId: string; readonl
  * - the counter moves, by one delta row per post, only for rows that really changed;
  * - one notification job per post and second, due when that second is over, so that it
  *   accounts for every like of it.
+ * - the commit does not wait for the disk. If the Postgres server itself dies, likes of the last
+ *   moments are lost together with their counter deltas, so the counters still match.
  * Rows are written in key order, which keeps concurrent batches from deadlocking.
  */
 const APPLY = `
-WITH input AS (
-  SELECT * FROM unnest($1::int[], $2::bigint[], $3::bool[]) AS t(user_id, post_id, liked)
+WITH relaxed AS MATERIALIZED (
+  -- For this transaction only: the answer does not wait for the disk.
+  SELECT set_config('synchronous_commit', 'off', true) AS done
+), input AS (
+  SELECT t.* FROM relaxed, unnest($1::int[], $2::bigint[], $3::bool[]) AS t(user_id, post_id, liked)
+  WHERE relaxed.done IS NOT NULL
 ), visible AS (
   SELECT i.user_id, i.post_id, i.liked, u.id AS author_id
   FROM input i

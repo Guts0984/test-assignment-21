@@ -7,6 +7,8 @@ export type PoolOptions = {
   readonly max: number;
   /** A statement running longer is cancelled, so that it cannot hold a connection for long. */
   readonly statementTimeoutMs?: number;
+  /** Commits do not wait for the disk. Only for work that is repeated if its commit is lost. */
+  readonly relaxedCommit?: boolean;
   /** Called once per SQL statement sent, by Prisma and raw queries alike. */
   readonly onQuery?: (sql: string) => void;
 };
@@ -26,12 +28,19 @@ const CONNECT_TIMEOUT_MS = 5_000;
 /** Ends a transaction whose process has stopped in the middle: it may hold locks. */
 const IDLE_IN_TRANSACTION_MS = 10_000;
 
-export const createDb = ({ connectionString, max, statementTimeoutMs, onQuery }: PoolOptions) => {
+export const createDb = ({
+  connectionString,
+  max,
+  statementTimeoutMs,
+  relaxedCommit = false,
+  onQuery,
+}: PoolOptions) => {
   const pool = new Pool({
     connectionString,
     max,
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
     idle_in_transaction_session_timeout: IDLE_IN_TRANSACTION_MS,
+    ...(relaxedCommit ? { options: '-c synchronous_commit=off' } : {}),
     ...(statementTimeoutMs === undefined ? {} : { statement_timeout: statementTimeoutMs }),
   });
   // An idle connection dropped by the server must not crash the process; the pool replaces it.

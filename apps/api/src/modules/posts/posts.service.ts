@@ -21,7 +21,7 @@ export class PostsService {
   }
 
   async create(author: number, input: CreatePostInput) {
-    const created = await createPost(this.jobs, author, input);
+    const created = await createPost(this.db, this.jobs, author, input);
     if (!created.ok) return created;
     const card = await this.find(author, created.value);
     return card ? ok(card) : err('photos_unavailable' as const);

@@ -30,7 +30,14 @@ export class InfraModule implements OnApplicationShutdown {
         { provide: ENV, useValue: env },
         {
           provide: DB,
-          useFactory: () => createDb({ connectionString: env.DATABASE_URL, max: env.DB_POOL_MAX }),
+          useFactory: () =>
+            createDb({
+              connectionString: env.DATABASE_URL,
+              max: env.DB_POOL_MAX,
+              // A job's effects and the mark that it is done reach the disk in that order, so a
+              // crash of Postgres loses the mark too and the job runs again.
+              relaxedCommit: true,
+            }),
         },
         {
           provide: REDIS,

@@ -41,18 +41,26 @@ const attachPhotos = async (
 
 class Rollback extends Error {}
 
+/** Returns once everything committed before it is on disk: its own commit waits for the log. */
+const flushCommits = (db: Db) => db.pool.query(`SELECT pg_logical_emit_message(true, 'posts', '')`);
+
 export const createPost = async (
+  db: Db,
   jobs: Jobs,
   author: number,
   input: CreatePostInput,
 ): Promise<Result<string, 'photos_unavailable'>> => {
   try {
-    return await jobs.transaction(async (tx, emit) => {
+    const created = await jobs.transaction(async (tx, emit) => {
       // Taking the post id waits for other publishers (see migration 0008): a stalled one must
       // delay the rest by seconds at most, so both waits are bounded for this transaction only.
+      // The commit itself does not wait for the disk, because it holds that lock: one publisher
+      // after another would wait in line. The author's answer waits for it below instead, where
+      // all publishers share one flush.
       await tx.query(
         `SELECT set_config('lock_timeout', '2s', true),
-                set_config('idle_in_transaction_session_timeout', '2s', true)`,
+                set_config('idle_in_transaction_session_timeout', '2s', true),
+                set_config('synchronous_commit', 'off', true)`,
       );
       const [post] = await rows<{ id: string }>(
         tx,
@@ -70,6 +78,8 @@ export const createPost = async (
       await emit('fanout', { postId: id }, id);
       return ok(id);
     });
+    await flushCommits(db);
+    return created;
   } catch (error) {
     if (error instanceof Rollback) return err('photos_unavailable' as const);
     throw error;
