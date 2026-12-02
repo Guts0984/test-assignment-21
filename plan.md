@@ -154,7 +154,7 @@ Test roots: `U` = colocated `*.spec.ts`; `int/` = `apps/api/test/int/`; `wint/` 
 | G9 | Blocked or invisible object | `404 NOT_FOUND`, identical to a missing one |
 | G10 | Private accounts in search | Profile header is findable; posts are not. Blocked pairs do not find each other |
 | G11 | Going private | Current followers stay approved. Going public approves pending requests |
-| G12 | Celebrity threshold | Mode is fixed **per post** at publish time: > 5 000 followers → pull. Env `FANOUT_PULL_THRESHOLD` |
+| G12 | Celebrity threshold | Not used: every post is pushed to its followers, and posts not yet distributed are read from the `pending` branch (README "Fan-out") |
 | G13 | New follow: old posts | Appear in the feed: latest 100 synchronously, remainder by job. Unfollow hides at once (read check), cleanup by job |
 | G14 | Comments | Newest first, not editable or deletable (not asked). The count is global; comments by a blocked pair are filtered from the list |
 | G15 | Notification grouping | like/comment: (recipient, type, post); follow: (recipient, UTC day); follow request: one per recipient. Own actions do not notify |
@@ -226,10 +226,10 @@ Test roots: `U` = colocated `*.spec.ts`; `int/` = `apps/api/test/int/`; `wint/` 
 | --- | --- |
 | Read | `feed = feed_entries(viewer) ∪ pending posts of followees ∪ pull posts of followees`, dedup by id, keyset `id < cursor`, each row re-checked against follows, blocks, deletion in the same statement |
 | Why complete | A committed post is in the `pending` branch at once, so the feed does not depend on worker or Redis; they only make it cheaper |
-| Push (≤ threshold) | `INSERT … SELECT` from `follows` by follower-id chunks, `ON CONFLICT DO NOTHING`, then `fanout = 'pushed'` in the same tx as the last chunk |
-| Pull (> threshold) | No fan-out rows at all; read by `LATERAL` over followed authors that have pull posts |
+| Push | `INSERT … SELECT` from `follows` by follower-id chunks, `ON CONFLICT DO NOTHING`, then `fanout = 'pushed'` in the same tx as the last chunk |
+| Pull | Not built: push was enough (P3 317 ms) |
 | Own post | Entry written in the publish tx |
-| No delay to others | 50k author creates no row work; its socket-hint job is in a separate queue `fanout-large` with its own concurrency |
+| No delay to others | Publishing writes one row and one outbox job; the copies are made later in short chunks by `FANOUT_CONCURRENCY` parallel jobs |
 | Baseline | Push to everyone, one queue; hybrid arrives as O2 |
 | Follow during fan-out | Follow backfill and fan-out are both idempotent on the same PK |
 | New-post pill | `GET /feed/new?after=<top>` with a 5 s overlap below `top`, dedup by id on the client; covers a post that committed late with an earlier timestamp |
@@ -238,7 +238,7 @@ Test roots: `U` = colocated `*.spec.ts`; `int/` = `apps/api/test/int/`; `wint/` 
 
 | Key | Contents | TTL | Invalidation | Why it never shows too much |
 | --- | --- | --- | --- | --- |
-| `card:{postId}:{ver}` (Redis) | Text, photo ids, author id. No counters, no viewer data | 10 min | Version in key; `DEL` on delete | Ids come from the Postgres query that applies visibility; an entry is never read for an id that did not pass. Kept only if O10 shows gain, see below |
+| `card:{postId}:{ver}` (Redis) | Not built: feed p95 is 9 ms without it | – | – | – |
 | `rl:*` (Redis) | Limiter counters | window | expiry | No content |
 | Photo in browser | WebP | 1 s + ETag | revalidation runs the visibility check | Within 2 s |
 | Query cache (web) | Pages of the feed | session | socket hints; polling when degraded | Hint removes author/post; recheck of visible ids |
@@ -281,9 +281,9 @@ If O10 shows no gain it is reverted and logged; Redis then holds limiter, adapte
 
 | Use | Behavior |
 | --- | --- |
-| All clients | No offline queue, 50 ms command timeout, circuit breaker (retry each 1 s): one slow call, not one per request |
+| All clients | No offline queue, `REDIS_COMMAND_TIMEOUT_MS` (500), circuit breaker open for 1 s, then one trial command |
 | Limiter | In-memory per process (G24) |
-| Card cache | Read from Postgres |
+| Card cache | Not built |
 | Socket adapter | Local sockets only; degraded flag and polling (G25) |
 | BullMQ | Worker runs the outbox directly (V4) |
 | Enqueue from api | Skipped; the row is already in the outbox |
@@ -328,7 +328,7 @@ If O10 shows no gain it is reverted and logged; Redis then holds limiter, adapte
 | `RL_EXPORTS_MAX` / `_WINDOW_SEC` | Exports per user | n | `3` / `3600` | api |
 | `UPLOAD_MAX_BYTES` | 10 MB | n | `10485760` | api, nginx |
 | `UPLOAD_MAX_PIXELS` | Bomb limit | n | `50000000` | api, worker |
-| `FANOUT_PULL_THRESHOLD` | Push/pull border | n | `5000` | api, worker |
+| `FANOUT_PULL_THRESHOLD` | Not built (see G12) | – | – | – |
 | `FANOUT_CHUNK` / `FANOUT_CONCURRENCY` | Push chunking | n | `5000` / `4` | worker |
 | `LIKE_BATCH_MS` | Group-commit window (added in O3) | n | `5` | api |
 | `COUNTER_ROLLUP_MS` | Roll-up period (added in O3) | n | `500` | worker |
@@ -336,7 +336,7 @@ If O10 shows no gain it is reverted and logged; Redis then holds limiter, adapte
 | `NOTIFY_MIN_INTERVAL_MS` | Socket throttle | n | `1000` | worker |
 | `PHOTO_CONCURRENCY` / `SHARP_CONCURRENCY` | Memory bound | n | `3` / `1` | worker |
 | `EXPORT_CONCURRENCY` / `EXPORT_LINK_TTL_SEC` / `EXPORT_RETENTION_HOURS` | Export | n | `1` / `300` / `24` | api, worker |
-| `CARD_CACHE_TTL_SEC` | Card cache (added in O10) | n | `600` | api |
+| `CARD_CACHE_TTL_SEC` | Not built: Postgres answers inside the budgets | – | – | – |
 | `SEED_ENABLED` | Seed on start | n | `true` | migrate |
 | `SEED_PASSWORD` | Demo logins (README) | y | — | migrate |
 | `BENCH_PROJECT` / `BENCH_PORT` / `BENCH_CPUS` | Bench stack; CPUs = number of logical CPUs for it | n | `feed-bench` / `8090` / `4` | bench |
@@ -428,9 +428,17 @@ Revised during B10 (agreed with the submitter): the fixed list O1–O10 is dropp
 - [x] O2 batched likes, coalesced notification jobs (P4, P5)
 - [x] O3 per-request cost (P4)
 - [x] O4 search tables, no JIT (P6)
-- [x] O5 photos (P7: 4.6 s, budget 3 s; stopped here by decision)
-- [ ] O: further optimization commits (listed here as they land)
-- [ ] Z README + acceptance
+- [x] O5 photos (P7: 4.6 s)
+- [x] Review findings (nginx, search refresh, publish order, queue stall, names, storage, JPEG memory): `docs/BUGS_FOUND.md` 1–14
+- [x] O6 likes: prepared statement, one count per post, compressed log (P4: 110 → 33 ms, budget 30)
+- [x] O7 photos: streamed uploads, fastest WebP effort, memory returned sooner (P7 passes: 2.5 s, 282 MB, baseline JPEG)
+- [x] O8 exports rest between batches (P8 passes)
+- [x] O9 shorter like window: no gain, reverted
+- [ ] P4 (33 ms; 488 ms during the kill) and P9 (after Redis returns) over budget, see README "Budgets"
+- [ ] HEIC, and PNG and progressive JPEG over 12.5 MP: refused above it, HEIC slow and over 300 MB
+- [ ] Z README + acceptance: README done; the mutation check and the 15 acceptance checks were skipped by the submitter's decision
+
+The acceptance results below are therefore not filled in.
 
 | Acceptance | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

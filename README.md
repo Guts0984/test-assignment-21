@@ -2,7 +2,7 @@
 
 > Built and verified on Linux only. The assignment also asks for macOS (Docker Desktop); macOS was intentionally not targeted or tested, because the reviewer runs Linux.
 
-Work in progress: see [plan.md](plan.md).
+Results against the budgets, with the two that are missed, are under [Budgets](#budgets). The plan, assumptions and deviations are in [plan.md](plan.md).
 
 ## Run
 
