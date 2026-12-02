@@ -1,10 +1,10 @@
-import { createDb, createStorage, type Db } from '@app/db';
+import { createDb, createStorage } from '@app/db';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
 import { parseArgs } from 'node:util';
 import { tokenFactory } from './auth';
-import { readEnv } from './config/env';
+import { readEnv, type BenchEnv } from './config/env';
 import type { Context } from './context';
 import { assertData } from './data/assert-data';
 import { generate } from './data/generate';
@@ -44,18 +44,21 @@ const { values: options } = parseArgs({
   },
 });
 
-const restartDatabase = async (stack: Stack, db: Db): Promise<void> => {
+/** Asked inside the container: Docker Desktop's port accepts connections before the server does. */
+const restartDatabase = async (stack: Stack, env: BenchEnv): Promise<void> => {
   const postgres = await stack.one('postgres');
   await stack.docker('restart', postgres);
+  const ready = () =>
+    stack
+      .docker('exec', postgres, 'pg_isready', '-q', '-h', '127.0.0.1', '-U', env.POSTGRES_USER)
+      .then(
+        () => true,
+        () => false,
+      );
   const deadline = Date.now() + 30_000;
-  for (;;) {
-    const answered = await db.pool.query('SELECT 1').then(
-      () => true,
-      () => false,
-    );
-    if (answered) break;
+  while (!(await ready())) {
     if (Date.now() > deadline) throw new Error('the database did not come back');
-    await pause(200);
+    await pause(100);
   }
   await stack.docker('exec', postgres, 'sync');
 };
@@ -112,7 +115,7 @@ const main = async (): Promise<number> => {
     let data: Record<string, number> | undefined;
     if (!options.reuse) {
       log('generating data…');
-      const seconds = await generate(db, context.storage, () => restartDatabase(stack, db), log);
+      const seconds = await generate(db, context.storage, () => restartDatabase(stack, env), log);
       data = await assertData(context, seconds);
     }
     const wanted = options.only?.split(',').map(Number);

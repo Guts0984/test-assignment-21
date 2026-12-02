@@ -143,14 +143,14 @@ export const generate = async (
   } finally {
     client.release(true);
   }
-  await timed('back to normal, flushed', async () => {
-    await alterSystem(db, [
+  await timed('flush', () =>
+    alterSystem(db, [
       ...settings.map(([name]) => `ALTER SYSTEM RESET ${name}`),
       'SELECT pg_reload_conf()',
       'CHECKPOINT',
-    ]);
-    await restart();
-  });
-  await storePhotos(db, storage);
+    ]),
+  );
+  await timed('back to normal', restart);
+  await timed('photo files', () => storePhotos(db, storage));
   return (performance.now() - began) / 1000;
 };

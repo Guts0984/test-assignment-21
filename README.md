@@ -343,7 +343,7 @@ Everything before this was measured on Docker Engine. On Docker Desktop for Linu
 | Failing lookups of `redis` held up lookups of `postgres` | A lookup timed inside a container with Redis stopped: 2.8–6 s, then 1 ms | `UV_THREADPOOL_SIZE=16` | Up to 12 more threads |
 | The bench loader rewrote the same pages through the log | Times of its steps, checkpoints every 2 s in the Postgres log | Indexes after the rows; the load runs at the minimal log level without flushes, then the database restarts with its normal settings and everything is flushed, all inside the timed part | Two restarts of the throwaway database |
 
-The changes were measured together except for the feed plans (first page 23.2 to 6.4 ms, after the earlier changes) and the name lookups. Tried and not kept: a 4 ms like window (36.8 to 35.7 ms, worse during the kill), a larger young heap (`--max-semi-space-size=64`: 922 ms and timeouts in one run), rate-limit calls grouped for 2 ms (process 4: 35.5 to 35.0 ms; process 9 had one better run, feed 78 and likes 232 ms afterwards, which was not repeated), smaller socket buffers (process 7: 10.5 s) and letting each API copy receive one or two photos at a time (process 7: 4.2 to 4.6 s, as before).
+The changes were measured together except for the feed plans (first page 23.2 to 6.4 ms, after the earlier changes) and the name lookups. Tried and not kept: a 4 ms like window (36.8 to 35.7 ms, worse during the kill), a larger young heap (`--max-semi-space-size=64`: 922 ms and timeouts in one run), rate-limit calls grouped for 2 ms (process 4: 35.5 to 35.0 ms; process 9 had one better run, feed 78 and likes 232 ms afterwards, which was not repeated), smaller socket buffers (process 7: 10.5 s); flushing while the test data loads (62 and 114 s); and letting each API copy receive one or two photos at a time (process 7: 4.2 to 4.6 s, as before).
 
 ## Fan-out
 
@@ -428,7 +428,7 @@ Two sets of figures. On Docker Desktop for Linux (4 CPUs, 8 GB), which is what t
 
 | Process | Docker Desktop | Budget | Result |
 | --- | --- | --- | --- |
-| Test data | 51.0 s, 803 MB | 60 s, 1 GB | pass |
+| Test data | 33.7 to 56.4 s in three runs, 804 MB | 60 s, 1 GB | pass, narrowly: the final flush takes 4 to 18 s depending on the disk |
 | 1, 2 feed | 6.4 / 41.4 ms | 50 ms | pass |
 | 3 fan-out | 329 ms | 1 s | pass |
 | 4 likes | 35 to 59 ms, 55 to 150 ms during the kill; no failed request, exact count | 30 ms | **miss** |
