@@ -11,6 +11,15 @@ x-app-environment: &app-environment
   PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
   EDGE_SUBNET: ${EDGE_SUBNET}
 
+# Often while starting, rarely afterwards: every check starts a process, and a Node process every
+# few seconds per container was a visible part of the CPU.
+x-health: &health
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 60s
+  start_interval: 1s
+
 x-image: &image
   context: .
   dockerfile: infra/docker/Dockerfile
@@ -33,9 +42,7 @@ services:
     networks: [backend]
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
-      interval: 2s
-      timeout: 3s
-      retries: 30
+      <<: *health
 
   redis:
     image: redis:7-alpine
@@ -47,9 +54,7 @@ services:
     networks: [backend]
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
-      interval: 2s
-      timeout: 3s
-      retries: 30
+      <<: *health
 
   minio:
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
@@ -64,9 +69,7 @@ services:
     networks: [backend, edge]
     healthcheck:
       test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9000/minio/health/live']
-      interval: 2s
-      timeout: 3s
-      retries: 30
+      <<: *health
 
   migrate:
     build: { <<: *image, target: migrate }
@@ -98,9 +101,7 @@ services:
         - node
         - -e
         - "fetch('http://127.0.0.1:'+process.env.API_PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-      interval: 3s
-      timeout: 3s
-      retries: 20
+      <<: *health
 
   worker:
     build: { <<: *image, target: worker }
@@ -124,9 +125,7 @@ services:
         - node
         - -e
         - "fetch('http://127.0.0.1:3001/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-      interval: 3s
-      timeout: 3s
-      retries: 20
+      <<: *health
 
   nginx:
     image: nginx:1.29-alpine
@@ -146,9 +145,7 @@ services:
     restart: unless-stopped
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/api/health']
-      interval: 2s
-      timeout: 3s
-      retries: 20
+      <<: *health
 
 # Fixed addresses: left to Docker, a network can land on the range of the router you are
 # connected to, and the laptop then answers for the router itself.
