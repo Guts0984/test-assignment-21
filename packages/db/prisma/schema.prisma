@@ -90,8 +90,6 @@ model likes {
   post_id    BigInt
   user_id    Int
   created_at DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
-  posts      posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([post_id, user_id])
   @@index([post_id, created_at(sort: Desc), user_id], map: "likes_post_recent")
@@ -169,7 +167,6 @@ model posts {
   fanout              String                @default("pending")
   deleted_at          DateTime?             @db.Timestamptz(6)
   comments            comments[]
-  likes               likes[]
   notification_groups notification_groups[]
   photos              photos[]
   post_counters       post_counters?
@@ -216,7 +213,6 @@ model users {
   follow_requests_follow_requests_follower_idTousers follow_requests[]     @relation("follow_requests_follower_idTousers")
   follows_follows_followee_idTousers                 follows[]             @relation("follows_followee_idTousers")
   follows_follows_follower_idTousers                 follows[]             @relation("follows_follower_idTousers")
-  likes                                              likes[]
   notification_groups                                notification_groups[]
   notify_state                                       notify_state?
   photos_photos_owner_idTousers                      photos[]              @relation("photos_owner_idTousers")

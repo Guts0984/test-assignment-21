@@ -122,7 +122,7 @@ export const generate = async (
     await client.query(`SET maintenance_work_mem = '256MB'`);
     await client.query(`SET work_mem = '128MB'`);
     await client.query('BEGIN');
-    await client.query('TRUNCATE users, search_keys CASCADE');
+    await client.query('TRUNCATE users, likes, search_keys CASCADE');
     const late = await rows<{ definition: string }>(
       client,
       'SELECT indexdef AS definition FROM pg_indexes WHERE indexname = ANY($1)',

@@ -341,6 +341,7 @@ Everything before this was measured on Docker Engine. On Docker Desktop for Linu
 | Two feed statements were planned for every page | Postgres at 1.7 of 4 CPUs in process 9 | Prepared once per connection | One plan per connection |
 | Pending like deltas were read once per post of a page | Query plan | Read once per page | None |
 | Failing lookups of `redis` held up lookups of `postgres` | A lookup timed inside a container with Redis stopped: 2.8–6 s, then 1 ms | `UV_THREADPOOL_SIZE=16` | Up to 12 more threads |
+| Each new like locked the post's row and the person's row for two foreign keys; all likes of a hot post lock the same row | Reading the schema; four runs of process 4 on one stack | The keys on `likes` are gone: p95 48.2 and 37.4 ms with them, 30.6 and 30.3 without | The database no longer refuses a like of a post or person that does not exist; the statement joins the post, and neither kind of row is ever deleted |
 | The bench loader rewrote the same pages through the log | Times of its steps, checkpoints every 2 s in the Postgres log | Indexes after the rows; the load runs at the minimal log level without flushes, then the database restarts with its normal settings and everything is flushed, all inside the timed part | Two restarts of the throwaway database |
 
 The changes were measured together except for the feed plans (first page 23.2 to 6.4 ms, after the earlier changes) and the name lookups. Tried and not kept: a 4 ms like window (36.8 to 35.7 ms, worse during the kill), a larger young heap (`--max-semi-space-size=64`: 922 ms and timeouts in one run), rate-limit calls grouped for 2 ms (process 4: 35.5 to 35.0 ms; process 9 had one better run, feed 78 and likes 232 ms afterwards, which was not repeated), smaller socket buffers (process 7: 10.5 s); flushing while the test data loads (62 and 114 s); a batch window counted from the arrival of a like, with two batches at once (process 4: 45.7 and 42.2 ms, no better than the 35 to 59 ms before); and letting each API copy receive one or two photos at a time (process 7: 4.2 to 4.6 s, as before).
@@ -431,7 +432,7 @@ Two sets of figures. On Docker Desktop for Linux (4 CPUs, 8 GB), which is what t
 | Test data | 33.7 to 56.4 s in three runs, 804 MB | 60 s, 1 GB | pass, narrowly: the final flush takes 4 to 18 s depending on the disk |
 | 1, 2 feed | 6.4 / 41.4 ms | 50 ms | pass |
 | 3 fan-out | 329 ms | 1 s | pass |
-| 4 likes | 35 to 59 ms, 55 to 150 ms during the kill; no failed request, exact count | 30 ms | **miss** |
+| 4 likes | 30.3 and 30.6 ms, 56 and 73 ms during the kill; no failed request, exact count | 30 ms | **miss**, by under 1 ms when steady |
 | 5 notifications | 1 group, 1,207 ms smallest gap | 1 group, 1 s | pass |
 | 7 photos | 4.4 s, 282 MB | 3 s, 300 MB | **miss** |
 | 9 Redis loss | no failed or wrong answer; feed 132 ms without Redis; afterwards feed 135 and likes 374 ms | 200 ms; then 50 and 30 ms | **miss** after recovery |
