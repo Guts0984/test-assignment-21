@@ -1,4 +1,4 @@
-import { createDb, createStorage } from '@app/db';
+import { createDb, createStorage, type Db } from '@app/db';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
@@ -9,6 +9,7 @@ import type { Context } from './context';
 import { assertData } from './data/assert-data';
 import { generate } from './data/generate';
 import { takeFailures } from './load/http';
+import { pause } from './load/drivers';
 import { p01 } from './processes/p01-feed-first';
 import { p02 } from './processes/p02-feed-deep';
 import { p03 } from './processes/p03-fanout';
@@ -21,7 +22,7 @@ import { p09 } from './processes/p09-no-redis';
 import { p10 } from './processes/p10-web';
 import { exitCode, table, type Result } from './report/report';
 import { settle } from './settle';
-import { createStack } from './stack';
+import { createStack, type Stack } from './stack';
 import { coolDown, throttledMs } from './thermal';
 import { planCpus } from './topology';
 
@@ -42,6 +43,22 @@ const { values: options } = parseArgs({
     pinned: { type: 'boolean', default: false },
   },
 });
+
+const restartDatabase = async (stack: Stack, db: Db): Promise<void> => {
+  const postgres = await stack.one('postgres');
+  await stack.docker('restart', postgres);
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const answered = await db.pool.query('SELECT 1').then(
+      () => true,
+      () => false,
+    );
+    if (answered) break;
+    if (Date.now() > deadline) throw new Error('the database did not come back');
+    await pause(200);
+  }
+  await stack.docker('exec', postgres, 'sync');
+};
 
 const main = async (): Promise<number> => {
   const env = readEnv();
@@ -95,12 +112,7 @@ const main = async (): Promise<number> => {
     let data: Record<string, number> | undefined;
     if (!options.reuse) {
       log('generating data…');
-      const seconds = await generate(
-        db,
-        context.storage,
-        async () => stack.docker('exec', await stack.one('postgres'), 'sync'),
-        log,
-      );
+      const seconds = await generate(db, context.storage, () => restartDatabase(stack, db), log);
       data = await assertData(context, seconds);
     }
     const wanted = options.only?.split(',').map(Number);

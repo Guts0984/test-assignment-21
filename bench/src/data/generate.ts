@@ -64,45 +64,71 @@ const LATE_INDEXES = [
   'search_keys_key',
 ] as const;
 
+/**
+ * For the load only, whose result can always be made again: no flushes, and at this log level no
+ * log either for tables emptied in the same transaction. Both need the server to start again, and
+ * the measured server runs without any of it.
+ */
+const LOADING = {
+  wal_level: 'minimal',
+  max_wal_senders: '0',
+  fsync: 'off',
+  full_page_writes: 'off',
+} as const;
+
+const alterSystem = async (db: Db, statements: readonly string[]) => {
+  const client = await db.pool.connect();
+  try {
+    for (const statement of statements) await client.query(statement);
+  } finally {
+    client.release(true);
+  }
+};
+
 /** Loads the whole data set straight into the database, in under a minute. */
 export const generate = async (
   db: Db,
   storage: Storage,
-  flush: () => Promise<unknown>,
+  /** Restarts the server, waits until it answers and flushes its disk. */
+  restart: () => Promise<void>,
   log: (m: string) => void,
 ) => {
   const nowIso = new Date().toISOString();
   const began = performance.now();
-  const client = await db.pool.connect();
-  const step = async (name: string, statements: readonly string[]) => {
+  const timed = async (name: string, work: () => Promise<unknown>) => {
     const from = performance.now();
-    for (const statement of statements) {
-      await client.query(statement, statement.includes('$1') ? [nowIso] : []);
-    }
+    await work();
     log(`  ${name}: ${((performance.now() - from) / 1000).toFixed(1)} s`);
   };
+  const settings = Object.entries(LOADING);
+  await timed('prepare', async () => {
+    await alterSystem(
+      db,
+      settings.map(([name, value]) => `ALTER SYSTEM SET ${name} = '${value}'`),
+    );
+    await restart();
+  });
+  const client = await db.pool.connect();
+  const step = (name: string, statements: readonly string[]) =>
+    timed(name, async () => {
+      for (const statement of statements) {
+        await client.query(statement, statement.includes('$1') ? [nowIso] : []);
+      }
+    });
   try {
     // The generator is consistent by construction, so foreign-key triggers are skipped.
     await client.query('SET session_replication_role = replica');
     await client.query('SET synchronous_commit = off');
     await client.query(`SET maintenance_work_mem = '256MB'`);
     await client.query(`SET work_mem = '128MB'`);
-    // The stack keeps its log small for the disk budget. A load this size would then checkpoint
-    // all the way through, so it gets room, and gives it back before the size is measured.
-    await client.query(`ALTER SYSTEM SET max_wal_size = '4GB'`);
-    // Only for the load, whose result can always be made again; everything is flushed below.
-    await client.query('ALTER SYSTEM SET fsync = off');
-    await client.query('ALTER SYSTEM SET full_page_writes = off');
-    await client.query('SELECT pg_reload_conf()');
+    await client.query('BEGIN');
+    await client.query('TRUNCATE users, search_keys CASCADE');
     const late = await rows<{ definition: string }>(
       client,
       'SELECT indexdef AS definition FROM pg_indexes WHERE indexname = ANY($1)',
       [LATE_INDEXES],
     );
-    await step(
-      'drop indexes',
-      LATE_INDEXES.map((name) => `DROP INDEX ${name}`),
-    );
+    for (const name of LATE_INDEXES) await client.query(`DROP INDEX ${name}`);
     await step('users and posts', [sql.USERS, sql.POSTS, sql.STAR_POSTS]);
     await step('follows', sql.FOLLOWS);
     await step('feed entries', sql.FEED_ENTRIES);
@@ -112,23 +138,19 @@ export const generate = async (
       'indexes',
       late.map(({ definition }) => definition),
     );
+    await step('commit', ['COMMIT']);
     await step('analyze', ['VACUUM ANALYZE']);
-    await step('log back to its size', [
-      'ALTER SYSTEM RESET max_wal_size',
-      'ALTER SYSTEM RESET fsync',
-      'ALTER SYSTEM RESET full_page_writes',
-      'SELECT pg_reload_conf()',
-      'CHECKPOINT',
-      'SELECT pg_switch_wal()',
-      'CHECKPOINT',
-    ]);
-    const flushing = performance.now();
-    await flush();
-    log(`  flush: ${((performance.now() - flushing) / 1000).toFixed(1)} s`);
-    await client.query('RESET session_replication_role');
   } finally {
     client.release(true);
   }
+  await timed('back to normal, flushed', async () => {
+    await alterSystem(db, [
+      ...settings.map(([name]) => `ALTER SYSTEM RESET ${name}`),
+      'SELECT pg_reload_conf()',
+      'CHECKPOINT',
+    ]);
+    await restart();
+  });
   await storePhotos(db, storage);
   return (performance.now() - began) / 1000;
 };

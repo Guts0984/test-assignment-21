@@ -2,7 +2,7 @@
 
 > Built and tested on Linux, with Docker Engine and with Docker Desktop. It has not been run on macOS by the author: see [Platforms](#platforms).
 
-Results against the budgets, with the two that are missed, are under [Budgets](#budgets). The plan, assumptions and deviations are in [plan.md](plan.md).
+Results against the budgets, with those that are missed, are under [Budgets](#budgets). The plan, assumptions and deviations are in [plan.md](plan.md).
 
 ## Run
 
@@ -329,6 +329,22 @@ figures are somewhat pessimistic.
 | 9 | feed recovered p95 ms | 57.7 | 67.4 |
 | 9 | likes recovered p95 ms | 108.5 | 116.9 |
 
+### O10 — Docker Desktop (processes 1–5, 7 and 9)
+
+Everything before this was measured on Docker Engine. On Docker Desktop for Linux (a virtual machine with 4 CPUs and 8 GB) the same code missed the data limit (117 s) and processes 3 (p95 1,511 ms), 4 (88.9 ms, 531 ms during the kill), 7 (13.4 s) and 9 (feed 783 ms without Redis). These first readings come from single partial runs and are not in a results file.
+
+| Bottleneck | How it was found | Change | Cost |
+| --- | --- | --- | --- |
+| Every publish waited for the disk while holding the publish lock | Half the posts took half the total time | The commit does not wait; one shared flush after the lock does, before the answer | One more statement per post |
+| Like batches and jobs waited for the disk | Reasoned from the one above, then measured | Likes and worker jobs commit without waiting | If the Postgres server itself dies, the likes of the last moments can be lost, with their counter deltas, so counters stay right. Jobs run again |
+| Health checks started four Node processes every 3 s | `top` in the virtual machine | Every second while starting, then every 30 s | A hung container is noticed later |
+| Two feed statements were planned for every page | Postgres at 1.7 of 4 CPUs in process 9 | Prepared once per connection | One plan per connection |
+| Pending like deltas were read once per post of a page | Query plan | Read once per page | None |
+| Failing lookups of `redis` held up lookups of `postgres` | A lookup timed inside a container with Redis stopped: 2.8–6 s, then 1 ms | `UV_THREADPOOL_SIZE=16` | Up to 12 more threads |
+| The bench loader rewrote the same pages through the log | Times of its steps, checkpoints every 2 s in the Postgres log | Indexes after the rows; the load runs at the minimal log level without flushes, then the database restarts with its normal settings and everything is flushed, all inside the timed part | Two restarts of the throwaway database |
+
+The changes were measured together except for the feed plans (first page 23.2 to 6.4 ms, after the earlier changes) and the name lookups. Tried and not kept: a 4 ms like window (36.8 to 35.7 ms, worse during the kill), a larger young heap (`--max-semi-space-size=64`: 922 ms and timeouts in one run), rate-limit calls grouped for 2 ms (process 4: 35.5 to 35.0 ms; process 9 had one better run, feed 78 and likes 232 ms afterwards, which was not repeated), smaller socket buffers (process 7: 10.5 s) and letting each API copy receive one or two photos at a time (process 7: 4.2 to 4.6 s, as before).
+
 ## Fan-out
 
 | Topic | Design |
@@ -408,7 +424,22 @@ Assumptions the assignment left open. The full table with all numbered items is 
 
 ## Budgets
 
-State after the last full runs (CPU turbo off and no heat throttling, so that the clock is steady). Processes 1–3, 5–8 and 10 are from the O9 run, which differs from the shipped settings only in the like window.
+Two sets of figures. On Docker Desktop for Linux (4 CPUs, 8 GB), which is what the assignment names, after O10. No single full run exists there: 1 to 5 are from one run, 7 and 9 from partial runs, and 6, 8 and 10 were not run.
+
+| Process | Docker Desktop | Budget | Result |
+| --- | --- | --- | --- |
+| Test data | 51.0 s, 803 MB | 60 s, 1 GB | pass |
+| 1, 2 feed | 6.4 / 41.4 ms | 50 ms | pass |
+| 3 fan-out | 329 ms | 1 s | pass |
+| 4 likes | 35 to 59 ms, 55 to 150 ms during the kill; no failed request, exact count | 30 ms | **miss** |
+| 5 notifications | 1 group, 1,207 ms smallest gap | 1 group, 1 s | pass |
+| 7 photos | 4.4 s, 282 MB | 3 s, 300 MB | **miss** |
+| 9 Redis loss | no failed or wrong answer; feed 132 ms without Redis; afterwards feed 135 and likes 374 ms | 200 ms; then 50 and 30 ms | **miss** after recovery |
+
+- **4 and 9:** the stack uses its 4 CPUs. The time goes to handling each HTTP request (socket writes, garbage collection, Express and Nest) and to Postgres. The next step would be a lighter HTTP layer, such as Nest on Fastify; it was not tried, so whether it is enough is unknown.
+- **7:** 200 MB sent by a bare TCP client into the virtual machine, without any of our code, takes 2.3 to 2.6 s here. Rendering needs 5.1 s of CPU for 20 photos, 1.3 s on all four. The two do not fit into 3 s one after the other, and overlapping them brought nothing.
+
+On Docker Engine, before O10 (CPU turbo off and no heat throttling). Processes 1–3, 5–8 and 10 are from the O9 run, which differs from the settings of that time only in the like window.
 
 | Process | p95 | Budget | Result |
 | --- | --- | --- | --- |
