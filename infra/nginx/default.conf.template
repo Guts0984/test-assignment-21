@@ -43,7 +43,7 @@ server {
   proxy_set_header Connection "";
   # A dead copy is left quickly for another; POST and PATCH are never sent twice, and a request
   # that has already been slow is not repeated.
-  proxy_connect_timeout 500ms;
+  proxy_connect_timeout 150ms;
   proxy_read_timeout 30s;
   proxy_next_upstream error timeout;
   proxy_next_upstream_tries 3;

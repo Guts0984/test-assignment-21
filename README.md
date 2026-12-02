@@ -250,9 +250,7 @@ figures are somewhat pessimistic.
   encoded from that buffer; WebP encoding effort lowered to 2. One photo takes 0.4–0.5 s.
 - **Cost:** on a smooth test image, files about 6.5 % larger and 0.4 dB lower PSNR than at the
   default effort.
-- **Outcome: cut from 6.6 s to 4.6 s, still over the 3 s budget.** Going further is a lot of work
-  for little gain, so we decided to move on with 4.6 s. The figure is for one kind of file, a
-  12-megapixel JPEG; larger pictures and HEIC cost more time and memory.
+- **Result:** cut from 6.6 s to 4.6 s, continued in O7. The figure is for a 12-megapixel JPEG.
 
 <!-- journal: before=baseline after=o5-photos processes=7 -->
 
@@ -262,6 +260,23 @@ figures are somewhat pessimistic.
 | 7 | slowest ready ms | 6651.4 | 4643.3 |
 | 7 | worker peak MB | 284.9 | 280.2 |
 | 7 | failed | 0 | 0 |
+
+### O6 — Statement and log cost of a like (process 4)
+
+- **Bottleneck:** half of the like statement's time was parsing and planning, and the post's count was summed again for every like of a batch.
+- **How it was found:** `log_min_duration_statement = 0` during the load: parse and bind took about 2 ms of a 4 ms statement.
+- **Change:** the statement is prepared once per connection; the count is computed once per post; the write-ahead log is compressed (`wal_compression=lz4`); nginx gives up on a dead copy after 150 ms.
+- **Cost:** one prepared statement per connection; a little CPU for compression.
+- **Result:** p95 110 to 33 ms, still over 30 ms. These changes were measured together, with the CPU turbo off (before: on). Other runs on the same 8 ms setting ranged from 20 to 46 ms, and two runs right after a start collapsed to about 3 s; heat throttling of the laptop is the likely reason but was not proven for those runs.
+
+<!-- journal: before=o3-requests after=o6-likes processes=4 -->
+
+| # | Figure | Before | After |
+| --- | --- | --- | --- |
+| 4 | p50 / p95 ms, result | 18.6 / 110.3 / FAIL | 15.3 / 32.9 / FAIL |
+| 4 | kill -9 of an api copy p95 ms | 530.1 | 488.4 |
+| 4 | steady failed | 0 | 0 |
+| 4 | counter exact after ms | 40.1 | 25.9 |
 
 ## Fan-out
 
@@ -333,7 +348,11 @@ Assumptions the assignment left open. The full table with all numbered items is 
 | Redis down | Limiter falls back to a per-process counter (effective limit up to ×3); clients poll instead of receiving cross-copy events |
 | Registration enumeration | `202` for new and existing e-mails with equal work; a register-then-login probe remains possible and is bounded by the limits |
 | Access tokens | Live up to `ACCESS_TTL_SEC` (15 min) after logout; refresh reuse revokes the family |
-| Request retries | nginx retries safe methods on another api copy; `POST` is never retried, so a client retry of a comment can duplicate it |
+| Request retries | nginx retries safe methods on another api copy; `POST` is never retried by nginx, so a person who repeats a comment after a 503 can post it twice |
+| Direct access to an api container | The api believes `X-Forwarded-For` from its Docker network, which includes the host itself. No api port is published, so only somebody already on the host can use this |
+| Storage credentials | The api and the worker use the MinIO root account of the stack |
+| Very common search prefixes | A prefix shared by tens of thousands of people with the same name can take longer than the 30 ms budget, which the mixed search load of the benchmark meets |
+| Hung Redis | The first requests wait for one command timeout before the breaker opens, so single likes can take longer than usual |
 | Fixed subnets | Compose pins its networks, so a second compose project needs other `EDGE_SUBNET`/`BACKEND_SUBNET` values |
 
 ## Where optimization stopped

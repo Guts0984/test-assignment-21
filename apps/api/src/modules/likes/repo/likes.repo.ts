@@ -1,4 +1,4 @@
-import { canSeePostsSql, likeCountSql, pgErrorCode, rows, type Db } from '@app/db';
+import { canSeePostsSql, likeCountSql, pgErrorCode, type Db } from '@app/db';
 import type { LikeState } from '@app/shared';
 
 export type LikeOp = { readonly userId: number; readonly postId: string; readonly liked: boolean };
@@ -21,6 +21,10 @@ WITH input AS (
   JOIN posts p ON p.id = i.post_id AND p.deleted_at IS NULL
   JOIN users u ON u.id = p.author_id
   WHERE ${canSeePostsSql('i.user_id', 'u.id', 'u.is_private')}
+), counts AS (
+  -- Once per post, not once per like: a hot post sums the same pending deltas for everybody.
+  SELECT once.post_id, ${likeCountSql('once.post_id')} AS count
+  FROM (SELECT DISTINCT post_id FROM visible) once
 ), added AS (
   INSERT INTO likes (post_id, user_id)
   SELECT post_id, user_id FROM visible WHERE liked ORDER BY post_id, user_id
@@ -56,8 +60,10 @@ WITH input AS (
   ON CONFLICT (dedupe_key) DO NOTHING
 )
 SELECT v.user_id AS "userId", v.post_id::text AS "postId", v.liked,
-       ${likeCountSql('v.post_id')} + coalesce(m.delta, 0) AS "likeCount"
-FROM visible v LEFT JOIN moved m ON m.post_id = v.post_id`;
+       c.count + coalesce(m.delta, 0) AS "likeCount"
+FROM visible v
+JOIN counts c ON c.post_id = v.post_id
+LEFT JOIN moved m ON m.post_id = v.post_id`;
 
 type Applied = LikeState & { userId: number; postId: string };
 
@@ -67,7 +73,13 @@ const ATTEMPTS = 4;
 const run = async (db: Db, params: unknown[]): Promise<Applied[]> => {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await rows<Applied>(db.pool, APPLY, params);
+      // Named, so each connection parses and plans it once: that was half of its time.
+      const { rows } = await db.pool.query<Applied>({
+        name: 'apply-likes',
+        text: APPLY,
+        values: params,
+      });
+      return rows;
     } catch (error) {
       if (attempt >= ATTEMPTS || pgErrorCode(error) !== DEADLOCK) throw error;
     }
