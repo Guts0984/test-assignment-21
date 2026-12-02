@@ -9,6 +9,17 @@ export const rows = async <T extends QueryResultRow>(
   params: readonly unknown[] = [],
 ): Promise<T[]> => (await db.query<T>(sql, [...params])).rows;
 
+/**
+ * For large statements that run all the time: under its name each connection parses and plans
+ * it once instead of on every call.
+ */
+export const namedRows = async <T extends QueryResultRow>(
+  db: Queryable,
+  name: string,
+  text: string,
+  params: readonly unknown[],
+): Promise<T[]> => (await db.query<T>({ name, text, values: [...params] })).rows;
+
 const RETRYABLE = new Set(['40001', '40P01']);
 const MAX_ATTEMPTS = 5;
 

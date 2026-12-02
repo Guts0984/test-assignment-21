@@ -1,4 +1,4 @@
-import { inFeedSql, rows, type Queryable } from '@app/db';
+import { inFeedSql, namedRows, type Queryable } from '@app/db';
 
 /** Larger than any post id, so that the first page is an ordinary range of the index. */
 const NEWEST = '9223372036854775807';
@@ -39,7 +39,7 @@ export const olderFeedIds = (
   viewer: number,
   before: string | undefined,
   limit: number,
-) => rows<{ id: string }>(db, OLDER, [viewer, before ?? NEWEST, limit]);
+) => namedRows<{ id: string }>(db, 'feed-older', OLDER, [viewer, before ?? NEWEST, limit]);
 
 export const newerFeedIds = (db: Queryable, viewer: number, after: string, limit: number) =>
-  rows<{ id: string }>(db, NEWER, [viewer, after, limit]);
+  namedRows<{ id: string }>(db, 'feed-newer', NEWER, [viewer, after, limit]);
