@@ -37,11 +37,14 @@ CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node dist/seed/main
 FROM runtime AS api
 WORKDIR /app
 COPY --from=build --chown=node:node /out/api ./
+# Compiled code is kept in the container: a copy that comes back starts with less work.
+ENV NODE_COMPILE_CACHE=/tmp/node-compile-cache
 CMD ["node", "dist/main.js"]
 
 FROM runtime AS worker
 # Fewer allocator arenas: image work would otherwise keep much more memory resident.
-ENV MALLOC_ARENA_MAX=2
+# Large buffers are mapped on their own and handed back as soon as they are freed.
+ENV MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=262144
 WORKDIR /app
 COPY --from=build --chown=node:node /out/worker ./
 # The same flags as the worker's start script.

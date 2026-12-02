@@ -3,8 +3,8 @@ import sharp from 'sharp';
 import type { Picture } from './decode';
 
 const QUALITY = 78;
-// Effort 2 halves the encoding time for about 6% more bytes and -0.4 dB; effort 4 is not worth the CPU.
-const EFFORT = 2;
+// The fastest: 40% less encoding time than effort 2 for about 7% more bytes.
+const EFFORT = 0;
 
 export type Variant = { readonly width: PhotoWidth; readonly data: Buffer };
 

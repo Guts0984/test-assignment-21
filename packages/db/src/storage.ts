@@ -1,5 +1,8 @@
 import { Client } from 'minio';
-import type { Readable } from 'node:stream';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 export type StorageOptions = {
   readonly endpoint: string;
@@ -12,6 +15,32 @@ export type StorageOptions = {
 
 const MIN_PART = 5 * 1024 * 1024;
 const REGION = 'us-east-1';
+
+const UPLOAD_URL_TTL_SEC = 60;
+const UPLOAD_IDLE_MS = 30_000;
+
+/** One streamed PUT. Nothing is buffered or hashed here, unlike the client's own upload. */
+const streamTo = async (target: string, body: Readable, size: number, type: string) => {
+  const open = target.startsWith('https:') ? httpsRequest : httpRequest;
+  const outgoing = open(target, {
+    method: 'PUT',
+    headers: { 'content-length': size, 'content-type': type },
+    timeout: UPLOAD_IDLE_MS,
+  });
+  outgoing.on('timeout', () => outgoing.destroy(new Error('storage timeout')));
+  const answered = new Promise<number>((resolve, reject) => {
+    outgoing.on('error', reject);
+    outgoing.on('response', (response) => {
+      response.resume();
+      response.on('end', () => {
+        resolve(response.statusCode ?? 0);
+      });
+      response.on('error', reject);
+    });
+  });
+  const [status] = await Promise.all([answered, pipeline(body, outgoing)]);
+  if (status !== 200) throw new Error(`storage answered ${status}`);
+};
 
 export const createStorage = (options: StorageOptions) => {
   const url = new URL(options.endpoint);
@@ -38,6 +67,11 @@ export const createStorage = (options: StorageOptions) => {
     },
     /** `size` unknown: the object is sent in parts as the stream produces them. */
     put: async (key: string, body: Buffer | Readable, size: number | undefined, type: string) => {
+      if (body instanceof Readable && size !== undefined) {
+        const target = await client.presignedPutObject(bucket, key, UPLOAD_URL_TTL_SEC);
+        await streamTo(target, body, size, type);
+        return;
+      }
       await client.putObject(bucket, key, body, size, { 'Content-Type': type });
     },
     get: (key: string): Promise<Readable> => client.getObject(bucket, key),

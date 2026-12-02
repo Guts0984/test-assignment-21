@@ -278,6 +278,23 @@ figures are somewhat pessimistic.
 | 4 | steady failed | 0 | 0 |
 | 4 | counter exact after ms | 40.1 | 25.9 |
 
+### O7 — Moving photo bytes (process 7)
+
+- **Bottleneck:** not the rendering (about 125 ms of CPU per photo) but the uploads: the three API copies spent about 4 CPU seconds on 20 files.
+- **How it was found:** CPU counters of the containers during the run, and the queued and finished times of each job.
+- **Change:** the API streams an upload to storage with one presigned PUT instead of buffering and hashing 5 MB parts; WebP effort 0; the allocator returns large buffers at once; ordinary JPEGs need no thread.
+- **Cost:** about 7 % larger files than with effort 2. The parts were measured together. The after figures are from the run of O9.
+- **Limit:** the figure is for baseline JPEG. HEIC is slower: 20 pictures of 12 megapixels took 33 to 49 s and up to 380 MB before this change, and have not been measured since.
+
+<!-- journal: before=o5-photos after=o9-like-window processes=7 -->
+
+| # | Figure | Before | After |
+| --- | --- | --- | --- |
+| 7 | p50 / p95 ms, result | 3475.7 / 4588.3 / FAIL | 1800.7 / 2545.5 / PASS |
+| 7 | slowest ready ms | 4643.3 | 2650.4 |
+| 7 | worker peak MB | 280.2 | 282.3 |
+| 7 | failed | 0 | 0 |
+
 ## Fan-out
 
 | Topic | Design |
