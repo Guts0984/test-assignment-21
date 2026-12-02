@@ -51,8 +51,9 @@ const uploadAndWait = async (context: Context, user: number, photo: Buffer) => {
   });
   if (reply.status !== 202) {
     context.log(`  upload refused: ${reply.status} ${reply.body.toString().slice(0, 200)}`);
-    return { ms: Infinity, ok: false };
+    return { ms: Infinity, acceptedMs: Infinity, ok: false };
   }
+  const acceptedMs = performance.now() - from;
   const { id } = parse<{ id: string }>(reply);
   for (;;) {
     const state = await send({
@@ -63,9 +64,9 @@ const uploadAndWait = async (context: Context, user: number, photo: Buffer) => {
     });
     const status = state.status === 200 ? parse<{ status: string }>(state).status : 'error';
     if (status !== 'processing') {
-      return { ms: performance.now() - from, ok: status === 'ready' };
+      return { ms: performance.now() - from, acceptedMs, ok: status === 'ready' };
     }
-    if (performance.now() - from > 60_000) return { ms: Infinity, ok: false };
+    if (performance.now() - from > 60_000) return { ms: Infinity, acceptedMs, ok: false };
     await pause(50);
   }
 };
@@ -96,6 +97,8 @@ export const p07 = async (context: Context): Promise<Result> => {
       'file bytes': photo.length,
       uploads: runs.length,
       failed,
+      'uploads accepted p50 ms': round(summary(runs.map((r) => r.acceptedMs)).p50),
+      'uploads accepted max ms': round(summary(runs.map((r) => r.acceptedMs)).max),
       'slowest ready ms': round(max),
       'worker peak MB': round(peak),
     },

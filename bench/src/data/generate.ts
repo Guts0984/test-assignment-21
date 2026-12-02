@@ -4,6 +4,8 @@ import sharp from 'sharp';
 import { DATA } from '../config';
 import * as sql from './sql';
 
+const UPLOADERS = 16;
+
 /** Real files for the photos near the top of the first reader's feed. */
 const storePhotos = async (db: Db, storage: Storage) => {
   const shown = await rows<{ id: string }>(
@@ -41,17 +43,34 @@ const storePhotos = async (db: Db, storage: Storage) => {
       })),
     );
   });
-  for (const { id } of shown) {
-    await Promise.all(
-      variants.map((v) =>
-        storage.put(variantKey(id, v.width), v.data, v.data.length, 'image/webp'),
-      ),
-    );
-  }
+  const uploads = shown.flatMap(({ id }) => variants.map((v) => ({ id, ...v })));
+  const uploader = async (first: number) => {
+    for (let i = first; i < uploads.length; i += UPLOADERS) {
+      const file = uploads[i];
+      if (!file) return;
+      await storage.put(variantKey(file.id, file.width), file.data, file.data.length, 'image/webp');
+    }
+  };
+  await Promise.all(Array.from({ length: UPLOADERS }, (_, first) => uploader(first)));
 };
 
+/** Rebuilt after the rows are in: one sorted pass instead of an update per row. */
+const LATE_INDEXES = [
+  'follows_followee',
+  'follows_followee_recent',
+  'likes_post_recent',
+  'likes_user',
+  'search_words_word',
+  'search_keys_key',
+] as const;
+
 /** Loads the whole data set straight into the database, in under a minute. */
-export const generate = async (db: Db, storage: Storage, log: (m: string) => void) => {
+export const generate = async (
+  db: Db,
+  storage: Storage,
+  flush: () => Promise<unknown>,
+  log: (m: string) => void,
+) => {
   const nowIso = new Date().toISOString();
   const began = performance.now();
   const client = await db.pool.connect();
@@ -67,12 +86,45 @@ export const generate = async (db: Db, storage: Storage, log: (m: string) => voi
     await client.query('SET session_replication_role = replica');
     await client.query('SET synchronous_commit = off');
     await client.query(`SET maintenance_work_mem = '256MB'`);
+    await client.query(`SET work_mem = '128MB'`);
+    // The stack keeps its log small for the disk budget. A load this size would then checkpoint
+    // all the way through, so it gets room, and gives it back before the size is measured.
+    await client.query(`ALTER SYSTEM SET max_wal_size = '4GB'`);
+    // Only for the load, whose result can always be made again; everything is flushed below.
+    await client.query('ALTER SYSTEM SET fsync = off');
+    await client.query('ALTER SYSTEM SET full_page_writes = off');
+    await client.query('SELECT pg_reload_conf()');
+    const late = await rows<{ definition: string }>(
+      client,
+      'SELECT indexdef AS definition FROM pg_indexes WHERE indexname = ANY($1)',
+      [LATE_INDEXES],
+    );
+    await step(
+      'drop indexes',
+      LATE_INDEXES.map((name) => `DROP INDEX ${name}`),
+    );
     await step('users and posts', [sql.USERS, sql.POSTS, sql.STAR_POSTS]);
     await step('follows', sql.FOLLOWS);
     await step('feed entries', sql.FEED_ENTRIES);
     await step('likes, comments, photos', sql.ENGAGEMENT);
     await step('counters', sql.COUNTERS);
-    await step('analyze', ['VACUUM ANALYZE', 'CHECKPOINT']);
+    await step(
+      'indexes',
+      late.map(({ definition }) => definition),
+    );
+    await step('analyze', ['VACUUM ANALYZE']);
+    await step('log back to its size', [
+      'ALTER SYSTEM RESET max_wal_size',
+      'ALTER SYSTEM RESET fsync',
+      'ALTER SYSTEM RESET full_page_writes',
+      'SELECT pg_reload_conf()',
+      'CHECKPOINT',
+      'SELECT pg_switch_wal()',
+      'CHECKPOINT',
+    ]);
+    const flushing = performance.now();
+    await flush();
+    log(`  flush: ${((performance.now() - flushing) / 1000).toFixed(1)} s`);
     await client.query('RESET session_replication_role');
   } finally {
     client.release(true);

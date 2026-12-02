@@ -8,6 +8,7 @@ import { readEnv } from './config/env';
 import type { Context } from './context';
 import { assertData } from './data/assert-data';
 import { generate } from './data/generate';
+import { takeFailures } from './load/http';
 import { p01 } from './processes/p01-feed-first';
 import { p02 } from './processes/p02-feed-deep';
 import { p03 } from './processes/p03-fanout';
@@ -94,7 +95,12 @@ const main = async (): Promise<number> => {
     let data: Record<string, number> | undefined;
     if (!options.reuse) {
       log('generating data…');
-      const seconds = await generate(db, context.storage, log);
+      const seconds = await generate(
+        db,
+        context.storage,
+        async () => stack.docker('exec', await stack.one('postgres'), 'sync'),
+        log,
+      );
       data = await assertData(context, seconds);
     }
     const wanted = options.only?.split(',').map(Number);
@@ -106,7 +112,9 @@ const main = async (): Promise<number> => {
         .then(coolDown)
         .then(async () => {
           const before = throttledMs();
-          const result = await run(context);
+          takeFailures();
+          const outcome = await run(context);
+          const result = { ...outcome, details: { ...outcome.details, ...takeFailures() } };
           const after = throttledMs();
           if (before === undefined || after === undefined) return result;
           // A laptop that slows its CPU down makes a figure a lower bound, so it is recorded.

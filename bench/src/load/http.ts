@@ -14,6 +14,21 @@ export type Call = {
   readonly timeoutMs?: number;
 };
 
+const failures = new Map<string, number>();
+
+const failed = (why: string): void => {
+  failures.set(why, (failures.get(why) ?? 0) + 1);
+};
+
+/** What went wrong since the last call, by kind: statuses, timeouts and connection errors. */
+export const takeFailures = (): Record<string, number> => {
+  const taken = Object.fromEntries(
+    [...failures].map(([why, count]) => [`failed: ${why}`, count] as const),
+  );
+  failures.clear();
+  return taken;
+};
+
 /** Status 0 stands for a timeout or a broken connection. */
 export const send = (call: Call): Promise<Reply> =>
   new Promise((resolve) => {
@@ -40,9 +55,11 @@ export const send = (call: Call): Promise<Reply> =>
         response.on('data', (chunk: Buffer) => chunks.push(chunk));
         response.on('end', () => {
           clearTimeout(timer);
+          if ((response.statusCode ?? 0) >= 400) failed(`status ${response.statusCode}`);
           resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks) });
         });
-        response.on('error', () => {
+        response.on('error', (error) => {
+          failed(error.message);
           resolve({ status: 0, body: Buffer.alloc(0) });
         });
       },
@@ -50,8 +67,9 @@ export const send = (call: Call): Promise<Reply> =>
     const timer = setTimeout(() => {
       outgoing.destroy(new Error('timeout'));
     }, call.timeoutMs ?? 5_000);
-    outgoing.on('error', () => {
+    outgoing.on('error', (error) => {
       clearTimeout(timer);
+      failed(error.message);
       resolve({ status: 0, body: Buffer.alloc(0) });
     });
     outgoing.end(payload);

@@ -118,6 +118,9 @@ export const ENGAGEMENT = [
 export const COUNTERS = [
   // Loaded with triggers off, so the search tables are built in one pass.
   `SELECT refresh_search(NULL)`,
+  // Its unique index is built later, so the few keys a word spells twice are removed here.
+  `DELETE FROM search_keys a USING search_keys b
+   WHERE a.key = b.key AND a.word = b.word AND a.ctid < b.ctid`,
   `INSERT INTO post_counters (post_id, like_count, comment_count)
    SELECT p.id, coalesce(l.n, 0), coalesce(c.n, 0)
    FROM posts p
