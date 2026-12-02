@@ -1,3 +1,4 @@
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { DATA } from '../config';
 import type { Context } from '../context';
 import { openLoop, pause } from '../load/drivers';
@@ -16,7 +17,11 @@ export const p04 = async (context: Context): Promise<Result> => {
   const postId = await publishPost(context, DATA.authors.first + 100, 'hot post');
   const fire = likeRequest(context, postId, tokens);
   await warmUp(RATE, fire);
+  // How late the load generator itself runs: that delay is part of every figure below.
+  const lateness = monitorEventLoopDelay({ resolution: 1 });
+  lateness.enable();
   const steady = await openLoop({ rate: RATE, durationMs: 30_000, fire });
+  lateness.disable();
   const settled = await settleMs(context, postId);
 
   // The same load while one API copy dies without warning and comes back.
@@ -50,6 +55,8 @@ export const p04 = async (context: Context): Promise<Result> => {
       exact(settledAfterKill),
     details: {
       ...timing('steady', steady),
+      'load generator lateness p50 ms': round(lateness.percentile(50) / 1e6),
+      'load generator lateness p95 ms': round(lateness.percentile(95) / 1e6),
       ...timing('kill -9 of an api copy', killed),
       'counter exact after ms': round(settled),
       'counter exact after kill ms': round(settledAfterKill),
