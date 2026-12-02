@@ -1,6 +1,9 @@
 import { rows, type Db } from '@app/db';
+import { setTimeout } from 'node:timers/promises';
 
-const BATCH = 1000;
+const BATCH = 500;
+/** Rest after a batch, as a multiple of the time it took: an export must not slow readers down. */
+const REST = 4;
 
 type Keyed = { key: string };
 
@@ -16,12 +19,14 @@ export const keyset = async function* <T extends Keyed>(
   onBatch: () => Promise<void>,
 ): AsyncGenerator<T> {
   for (let after = start; ;) {
+    const from = performance.now();
     const batch: T[] = await rows<T>(db.pool, sql, [userId, after, BATCH]);
     yield* batch;
     const last = batch.at(-1);
     if (!last || batch.length < BATCH) return;
     after = last.key;
     await onBatch();
+    await setTimeout((performance.now() - from) * REST);
   }
 };
 

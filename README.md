@@ -295,6 +295,22 @@ figures are somewhat pessimistic.
 | 7 | worker peak MB | 280.2 | 282.3 |
 | 7 | failed | 0 | 0 |
 
+### O8 — Exports rest between batches (process 8)
+
+- **Bottleneck:** an export read and compressed as fast as it could and took CPU from feed readers.
+- **How it was found:** the full run after the review fixes: feed p95 grew 59 % during exports.
+- **Change:** smaller batches (500 rows), and after each a rest of four times its duration.
+- **Cost:** an export of 20,000 posts takes 4.7 s instead of 0.8 s.
+
+<!-- journal: before=o6-likes after=o9-like-window processes=8 -->
+
+| # | Figure | Before | After |
+| --- | --- | --- | --- |
+| 8 | p50 / p95 ms, result | 6.8 / 14.8 / FAIL | 6.0 / 9.4 / PASS |
+| 8 | feed p95 growth % | 58.6 | 10.8 |
+| 8 | worker peak MB | 127.1 | 128.8 |
+| 8 | export p50 ms | 817.2 | 4663 |
+
 ## Fan-out
 
 | Topic | Design |
