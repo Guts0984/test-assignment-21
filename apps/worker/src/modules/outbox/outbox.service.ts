@@ -35,6 +35,8 @@ import { createRunner } from './runner';
 
 const DISPATCH_BATCH = 500;
 const DONE_RETENTION_SEC = 3600;
+/** The limit counts at the receiver: a message delayed on its way must not land on the next one. */
+const DELIVERY_MARGIN_MS = 200;
 const PURGE_EVERY_MS = 60_000;
 
 /**
@@ -144,7 +146,7 @@ export class OutboxService implements OnApplicationBootstrap, OnApplicationShutd
       // Ticks faster than the interval so a pending message leaves soon after it may.
       every(
         Math.ceil(env.NOTIFY_MIN_INTERVAL_MS / 5),
-        sweepNotifications(db, emit, env.NOTIFY_MIN_INTERVAL_MS),
+        sweepNotifications(db, emit, env.NOTIFY_MIN_INTERVAL_MS + DELIVERY_MARGIN_MS),
         report,
       ),
     ];

@@ -57,13 +57,9 @@ describe('realtime hints', () => {
       'final message',
     );
     const times = socket.of('notifications.changed').map((m) => m.at);
-    process.stderr.write(
-      `DEBUG ${times.map((t) => t - started).join(' ')} last=${lastChange - started}\n`,
-    );
     const gaps = times.slice(1).map((at, i) => at - times[i]!);
     expect(times.length).toBeGreaterThanOrEqual(3);
-    // Delivery jitter may shave a few milliseconds off the one-second spacing.
-    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(950);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(1_000);
     socket.socket.close();
   }, 60_000);
 

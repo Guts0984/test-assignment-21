@@ -40,7 +40,7 @@ describe('notifications with two workers', () => {
     const times = socket.of('notifications.changed').map((m) => m.at);
     expect(times.length).toBeGreaterThanOrEqual(3);
     const gaps = times.slice(1).map((at, i) => at - times[i]!);
-    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(950);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(1_000);
 
     const list = (await author.get('/api/notifications')).body;
     expect(list.items).toHaveLength(1);
